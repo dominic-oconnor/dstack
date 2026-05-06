@@ -1,0 +1,29 @@
+# Working on dstack itself
+
+This is the dstack plugin's own repo. The plugin dogfoods itself — `/dstack:init` should be run on this repo, and from then on the entry gate applies to your edits here too.
+
+## Repo layout
+
+- `src/` — TypeScript runtime (gates, adapters, config)
+- `hooks/dist/` — compiled output, **checked in** (so consumers don't need a build step)
+- `hooks/*.sh` — bash shims that call `node hooks/dist/cli.js`
+- `commands/*.md` — `/dstack:*` slash commands
+- `agents/`, `skills/` — agent/skill definitions (added in later plans)
+- `.claude-plugin/{plugin,marketplace}.json` — plugin manifest
+
+## Development workflow
+
+1. Make changes in `src/`
+2. Run `npm test` (TDD)
+3. Run `npm run build` — this compiles AND copies into `hooks/dist/`
+4. Commit both `src/` and `hooks/dist/` together (CI verifies they're in sync)
+
+## Subprocess discipline (non-negotiable)
+
+All shell-outs use `execFile` (via `src/utils/run.ts`), never `exec` with string interpolation. Config-file inputs flow into adapter calls; `execFile` eliminates the shell-injection bug class by construction.
+
+## Testing
+
+- `vitest run` — full test suite
+- `vitest` — watch mode
+- Coverage target: ≥85% on `src/gates/` and `src/config/`
