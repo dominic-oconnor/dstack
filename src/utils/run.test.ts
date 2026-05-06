@@ -47,4 +47,23 @@ describe('run', () => {
       expect(result.timedOut).toBe(true);
     }
   });
+
+  it('handles ENOENT (command not found) without throwing', async () => {
+    const result = await run('this-command-does-not-exist-xyz123', []);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.exitCode).toBeNull();
+      expect(result.timedOut).toBe(false);
+      expect(result.error).toMatch(/ENOENT|not found|no such/i);
+    }
+  });
+
+  it('flags bufferExceeded when stdout overflows maxBuffer', async () => {
+    // `yes` produces an unbounded stream; we cap at 100 bytes.
+    const result = await run('sh', ['-c', 'yes hello | head -c 1000'], { maxBuffer: 100 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.bufferExceeded).toBe(true);
+    }
+  });
 });

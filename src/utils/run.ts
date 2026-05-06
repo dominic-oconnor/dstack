@@ -19,6 +19,7 @@ export type RunResult =
       stderr: string;
       exitCode: number | null;
       timedOut: boolean;
+      bufferExceeded: boolean;
       error: string;
     };
 
@@ -26,6 +27,14 @@ export type RunResult =
  * Safe subprocess wrapper around execFile.
  * - No shell is invoked; args are passed verbatim (no injection).
  * - Never throws; returns a discriminated union the caller must handle.
+ *
+ * On failure, classify the cause by checking the booleans:
+ *   - `timedOut: true`  → process exceeded `options.timeoutMs` (or was killed by SIGTERM externally).
+ *   - `bufferExceeded: true` → stdout/stderr exceeded `options.maxBuffer` (default 10 MB);
+ *                              `stdout`/`stderr` are truncated to the cap.
+ *   - `exitCode: number` → process exited cleanly with non-zero code.
+ *   - `exitCode: null` (and both flags false) → spawn error (e.g., ENOENT command not found);
+ *                                              check `error` for details.
  */
 export async function run(
   command: string,
@@ -49,6 +58,7 @@ export async function run(
       stderr?: string;
     };
     const timedOut = e.killed === true && e.signal === 'SIGTERM';
+    const bufferExceeded = e.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
     const exitCode = typeof e.code === 'number' ? e.code : null;
     return {
       ok: false,
@@ -56,6 +66,7 @@ export async function run(
       stderr: e.stderr ?? '',
       exitCode,
       timedOut,
+      bufferExceeded,
       error: e.message,
     };
   }
