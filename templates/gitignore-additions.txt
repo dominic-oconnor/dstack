@@ -1,0 +1,3 @@
+# Added by dstack /dstack:init
+.dstack/
+.worktrees/

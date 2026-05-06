@@ -1,0 +1,36 @@
+# .dstack.yml — per-project dstack configuration. Commit this to your repo.
+version: 1
+
+# Set to true on projects that use metaswarm — gates will no-op.
+respect_metaswarm: false
+
+git:
+  baseBranch: main
+
+gates:
+  entry:
+    enabled: true
+  preCommit:
+    enabled: true
+    lint: "npm run lint"     # null/omit to skip
+    build: "npm run build"
+    test: "npm test"
+  prePush:
+    enabled: true
+    bypassMinDiffLines: 10
+    codeReviewer:
+      enabled: true
+    sonarqube:
+      enabled: false
+      minDiffLines: 200
+      command: "sonar-scanner"
+    coderabbit:
+      enabled: false
+      minDiffLines: 200
+    gtg:
+      enabled: true
+
+notifications:
+  slack:
+    enabled: true
+    events: [notification, stop, prePushFail, postPushSuccess, ping]
