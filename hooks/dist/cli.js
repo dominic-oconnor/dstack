@@ -1,32 +1,169 @@
 // src/cli.ts
-// Single dispatcher invoked by the bash hook shims. Reads JSON from stdin,
-// identifies the hook event, runs the appropriate gate, writes a Claude Code
-// hook response to stdout.
-//
-// Usage (from the shim): node hooks/dist/cli.js <hook-name>
-//   hook-name ∈ { pre-edit, pre-bash, on-stop, on-notification }
-//
-// In this plan only pre-edit is wired up. Other hooks are stubs that exit 0
-// (allow) so the plugin loads without errors. Subsequent plans implement them.
 import { dirname } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { getWorktreeRoot } from './adapters/git.js';
 import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk } from './config/load.js';
 import { decideEntryGate } from './gates/entry.js';
+import { decidePreCommitGate } from './gates/pre-commit.js';
+import { decidePrePushGate } from './gates/pre-push.js';
+import { matchBashCommand } from './adapters/bash-cmd.js';
+import { computeChangeset } from './adapters/changeset.js';
+import { findPRForBranch } from './adapters/pr.js';
+import { runGtg } from './adapters/gtg.js';
+import { runPrReview } from './adapters/pr-review.js';
+import { run } from './utils/run.js';
+export async function routeHook(hookName, input, handlers) {
+    switch (hookName) {
+        case 'pre-edit':
+            return handlers.handlePreEdit(input);
+        case 'pre-bash':
+            return handlers.handlePreBash(input);
+        case 'on-stop':
+            return handlers.handleStop(input);
+        case 'on-notification':
+            return handlers.handleNotification(input);
+        default:
+            process.stderr.write(`dstack: unknown hook name "${hookName}"\n`);
+            return { allow: true };
+    }
+}
 function readStdin() {
     return readFileSync(0, 'utf8');
 }
-function emitBlock(reason) {
-    process.stdout.write(JSON.stringify({ decision: 'block', reason }));
+function emitDecision(decision) {
+    if (!decision.allow && decision.reason) {
+        process.stdout.write(JSON.stringify({ decision: 'block', reason: decision.reason }));
+    }
     process.exit(0);
 }
-function emitAllow() {
-    process.exit(0);
+async function handlePreEdit(input) {
+    const targetFile = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
+    if (!targetFile)
+        return { allow: true };
+    const startDir = dirname(targetFile);
+    const wt = await getWorktreeRoot(startDir);
+    if (wt.kind !== 'inRepo')
+        return { allow: true };
+    const cfgRes = loadProjectConfigFromDisk(wt.path);
+    let projectConfig = null;
+    if (cfgRes.kind === 'ok')
+        projectConfig = { respect_metaswarm: cfgRes.config.respect_metaswarm };
+    else if (cfgRes.kind === 'invalid') {
+        process.stderr.write(`dstack: invalid .dstack.yml — failing open. Errors: ${cfgRes.errors.join(', ')}\n`);
+        return { allow: true };
+    }
+    const pointer = readCurrentSpecPointer(wt.path);
+    const specFileExists = pointer.kind === 'present'
+        ? existsSync(pointer.path.startsWith('/') ? pointer.path : `${wt.path}/${pointer.path}`)
+        : false;
+    return decideEntryGate({
+        worktreeRoot: wt.path,
+        targetFile,
+        projectConfig,
+        currentSpecPointer: pointer,
+        specFileExists,
+    });
 }
+async function handlePreBash(input) {
+    const command = input.tool_input?.command;
+    if (!command)
+        return { allow: true };
+    const cwd = input.cwd ?? process.cwd();
+    const wt = await getWorktreeRoot(cwd);
+    if (wt.kind !== 'inRepo')
+        return { allow: true };
+    const cfgRes = loadProjectConfigFromDisk(wt.path);
+    if (cfgRes.kind === 'invalid') {
+        process.stderr.write(`dstack: invalid .dstack.yml — failing open. Errors: ${cfgRes.errors.join(', ')}\n`);
+        return { allow: true };
+    }
+    const projectConfig = cfgRes.kind === 'ok' ? cfgRes.config : null;
+    const kinds = matchBashCommand(command);
+    const hasCommit = kinds.includes('commit');
+    const hasPushOrPR = kinds.includes('push') || kinds.includes('pr-create');
+    if (!hasCommit && !hasPushOrPR)
+        return { allow: true };
+    if (hasCommit) {
+        const isInRebase = existsSync(`${wt.path}/.git/rebase-merge`);
+        const preCommitProjectConfig = projectConfig === null
+            ? null
+            : {
+                respect_metaswarm: projectConfig.respect_metaswarm,
+                gates: {
+                    preCommit: {
+                        enabled: projectConfig.gates.preCommit.enabled,
+                        lint: projectConfig.gates.preCommit.lint ?? null,
+                        build: projectConfig.gates.preCommit.build ?? null,
+                        test: projectConfig.gates.preCommit.test ?? null,
+                    },
+                },
+            };
+        const decision = await decidePreCommitGate({
+            projectConfig: preCommitProjectConfig,
+            isInRebase,
+            runCommand: async (cmd) => {
+                const parts = cmd.split(/\s+/);
+                const head = parts[0];
+                if (!head)
+                    return { ok: false, stdout: '', stderr: 'empty command' };
+                const r = await run(head, parts.slice(1), { cwd: wt.path });
+                return { ok: r.ok, stdout: r.stdout, stderr: r.stderr };
+            },
+        });
+        if (!decision.allow)
+            return decision;
+    }
+    if (hasPushOrPR && projectConfig !== null) {
+        const branch = (await run('git', ['branch', '--show-current'], { cwd: wt.path })).stdout.trim() || 'HEAD';
+        const latestMsg = (await run('git', ['log', '-1', '--pretty=%B'], { cwd: wt.path })).stdout;
+        const changeset = await computeChangeset(wt.path, projectConfig.git.baseBranch);
+        const decision = await decidePrePushGate({
+            projectConfig,
+            repoRoot: wt.path,
+            branch,
+            env: process.env,
+            latestCommitMessage: latestMsg,
+            changeset,
+            runPrReview,
+            runSonar: async (cmd, root) => {
+                const parts = cmd.split(/\s+/);
+                const head = parts[0];
+                if (!head)
+                    return { ok: false, criticalIssues: [] };
+                const r = await run(head, parts.slice(1), { cwd: root });
+                const critical = r.stdout
+                    .split('\n')
+                    .filter((line) => /CRITICAL|critical/i.test(line))
+                    .map((line) => line.trim());
+                return { ok: r.ok, criticalIssues: critical };
+            },
+            // eslint-disable-next-line @typescript-eslint/require-await
+            runCoderabbit: async () => ({ ok: true, blockers: [] }), // Plan 4 wires this for real.
+            findPR: findPRForBranch,
+            runGtg,
+        });
+        if (!decision.allow)
+            return decision;
+    }
+    return { allow: true };
+}
+// eslint-disable-next-line @typescript-eslint/require-await
+async function handleStop(_input) {
+    return { allow: true }; // Plan 3: Slack notification.
+}
+// eslint-disable-next-line @typescript-eslint/require-await
+async function handleNotification(_input) {
+    return { allow: true }; // Plan 3: Slack notification.
+}
+const HANDLERS = {
+    handlePreEdit,
+    handlePreBash,
+    handleStop,
+    handleNotification,
+};
 async function dispatch() {
-    const hookName = process.argv[2];
+    const hookName = process.argv[2] ?? '';
     const raw = readStdin();
     let input = {};
     try {
@@ -34,67 +171,13 @@ async function dispatch() {
     }
     catch {
         process.stderr.write('dstack: malformed hook stdin — failing open\n');
-        emitAllow();
+        process.exit(0);
     }
-    switch (hookName) {
-        case 'pre-edit':
-            await handlePreEdit(input);
-            break;
-        case 'pre-bash':
-            // Implemented in Plan 2 (pre-commit + pre-push gates).
-            emitAllow();
-            break;
-        case 'on-stop':
-        case 'on-notification':
-            // Implemented in Plan 3 (Slack notifications).
-            emitAllow();
-            break;
-        default:
-            process.stderr.write(`dstack: unknown hook name "${hookName ?? ''}"\n`);
-            emitAllow();
-    }
+    const decision = await routeHook(hookName, input, HANDLERS);
+    emitDecision(decision);
 }
-async function handlePreEdit(input) {
-    const targetFile = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
-    if (!targetFile) {
-        emitAllow();
-    }
-    const startDir = dirname(targetFile);
-    const wtResult = await getWorktreeRoot(startDir);
-    const worktreeRoot = wtResult.kind === 'inRepo' ? wtResult.path : null;
-    if (worktreeRoot === null) {
-        emitAllow();
-    }
-    const cfgResult = loadProjectConfigFromDisk(worktreeRoot);
-    let projectConfig = null;
-    if (cfgResult.kind === 'ok') {
-        projectConfig = { respect_metaswarm: cfgResult.config.respect_metaswarm };
-    }
-    else if (cfgResult.kind === 'invalid') {
-        process.stderr.write(`dstack: invalid .dstack.yml — gate failing open. Errors:\n  ${cfgResult.errors.join('\n  ')}\n`);
-        emitAllow();
-    }
-    const pointer = readCurrentSpecPointer(worktreeRoot);
-    const specFileExists = pointer.kind === 'present'
-        ? existsSync(resolveSpecPath(worktreeRoot, pointer.path))
-        : false;
-    const decision = decideEntryGate({
-        worktreeRoot,
-        targetFile,
-        projectConfig,
-        currentSpecPointer: pointer,
-        specFileExists,
-    });
-    if (!decision.allow && decision.reason) {
-        emitBlock(decision.reason);
-    }
-    emitAllow();
+if (process.argv[1] && /\/cli\.js$/.test(process.argv[1])) {
+    void dispatch();
 }
-function resolveSpecPath(root, pointerPath) {
-    if (pointerPath.startsWith('/'))
-        return pointerPath;
-    return `${root}/${pointerPath}`;
-}
-void dispatch();
-export { dispatch, homedir };
+export { dispatch };
 //# sourceMappingURL=cli.js.map
