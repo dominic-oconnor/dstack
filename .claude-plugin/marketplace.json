@@ -1,0 +1,13 @@
+{
+  "name": "dominicoconnor",
+  "owner": {
+    "name": "Dominic O'Connor"
+  },
+  "plugins": [
+    {
+      "name": "dstack",
+      "source": ".",
+      "description": "Standardize idea→ship workflow with gates and attention routing"
+    }
+  ]
+}
