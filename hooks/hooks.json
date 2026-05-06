@@ -1,5 +1,5 @@
 {
-  "description": "dstack entry gate — blocks Edit/Write/NotebookEdit until a current-spec pointer is set in the worktree.",
+  "description": "dstack gates: entry (Edit/Write), pre-commit (Bash matching git commit), pre-push (Bash matching git push or gh pr create).",
   "hooks": {
     "PreToolUse": [
       {
@@ -10,6 +10,15 @@
           }
         ],
         "matcher": "Edit|Write|NotebookEdit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-bash.sh"
+          }
+        ],
+        "matcher": "Bash"
       }
     ]
   }
