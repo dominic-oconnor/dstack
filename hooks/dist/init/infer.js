@@ -1,0 +1,80 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { detectProject } from '../adapters/project-detect.js';
+function detectMetaswarm(repo) {
+    const settingsPath = join(repo, '.claude', 'settings.json');
+    if (existsSync(settingsPath)) {
+        try {
+            const text = readFileSync(settingsPath, 'utf8');
+            if (text.includes('metaswarm'))
+                return true;
+        }
+        catch {
+            // Ignore unreadable settings.
+        }
+    }
+    return false;
+}
+function detectGitignoreCoverage(repo) {
+    const path = join(repo, '.gitignore');
+    if (!existsSync(path))
+        return { dstack: false, worktrees: false };
+    const lines = readFileSync(path, 'utf8')
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !l.startsWith('#'));
+    return {
+        dstack: lines.some((l) => l === '.dstack/' || l === '.dstack'),
+        worktrees: lines.some((l) => l === '.worktrees/' || l === '.worktrees'),
+    };
+}
+export function inferFromRepo(repo) {
+    const stack = detectProject(repo);
+    const sonarqube = existsSync(join(repo, 'sonar-project.properties'));
+    const coderabbit = existsSync(join(repo, '.coderabbit.yaml')) || existsSync(join(repo, '.coderabbit.yml'));
+    const metaswarm = detectMetaswarm(repo);
+    const gitignoreCovers = detectGitignoreCoverage(repo);
+    const draftConfig = {
+        version: 1,
+        respect_metaswarm: metaswarm,
+        git: { baseBranch: 'main' },
+        gates: {
+            entry: { enabled: true },
+            preCommit: {
+                enabled: true,
+                lint: stack.suggested.lint,
+                build: stack.suggested.build,
+                test: stack.suggested.test,
+            },
+            prePush: {
+                enabled: true,
+                bypassMinDiffLines: 10,
+                codeReviewer: { enabled: true },
+                sonarqube: {
+                    enabled: sonarqube,
+                    minDiffLines: 200,
+                    command: 'sonar-scanner',
+                },
+                coderabbit: { enabled: coderabbit, minDiffLines: 200 },
+                gtg: { enabled: true },
+            },
+        },
+        notifications: {
+            slack: {
+                enabled: true,
+                events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'ping'],
+            },
+        },
+    };
+    return {
+        detected: {
+            stacks: stack.stacks,
+            sonarqube,
+            coderabbit,
+            metaswarm,
+            gitignoreCovers,
+        },
+        draftConfig,
+    };
+}
+//# sourceMappingURL=infer.js.map
