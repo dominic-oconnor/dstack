@@ -72,4 +72,37 @@ describe('decideEntryGate', () => {
     expect(result.allow).toBe(true);
     expect(result.reason).toMatch(/no .dstack/i);
   });
+
+  it('allows writes to .dstack/* even when no spec pointer exists (bootstrap)', () => {
+    const result = decideEntryGate({
+      worktreeRoot: '/repo',
+      targetFile: '/repo/.dstack/current-spec',
+      projectConfig: { respect_metaswarm: false },
+      currentSpecPointer: { kind: 'missing' },
+      specFileExists: false,
+    });
+    expect(result.allow).toBe(true);
+  });
+
+  it('allows edits to spec files in docs/superpowers/specs/', () => {
+    const result = decideEntryGate({
+      worktreeRoot: '/repo',
+      targetFile: '/repo/docs/superpowers/specs/2026-05-06-feature.md',
+      projectConfig: { respect_metaswarm: false },
+      currentSpecPointer: { kind: 'missing' },
+      specFileExists: false,
+    });
+    expect(result.allow).toBe(true);
+  });
+
+  it('allows edits to plan files in docs/superpowers/plans/', () => {
+    const result = decideEntryGate({
+      worktreeRoot: '/repo',
+      targetFile: '/repo/docs/superpowers/plans/2026-05-06-feature.md',
+      projectConfig: { respect_metaswarm: false },
+      currentSpecPointer: { kind: 'missing' },
+      specFileExists: false,
+    });
+    expect(result.allow).toBe(true);
+  });
 });

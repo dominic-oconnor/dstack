@@ -18,8 +18,26 @@ const NO_SPEC_MESSAGE =
   'or /dstack:brainstorm to spec one in this worktree. ' +
   'To point at an existing spec: /dstack:set-spec <path>.';
 
+/**
+ * Files dstack itself owns: state under `.dstack/`, and the spec/plan
+ * artifacts that dstack commands produce. These are always allowed even
+ * when no current-spec pointer is set, so the bootstrap commands can
+ * function and so users can refine specs/plans in place.
+ */
+function isPluginManagedFile(targetFile: string, worktreeRoot: string): boolean {
+  const carveouts = [
+    `${worktreeRoot}/.dstack/`,
+    `${worktreeRoot}/docs/superpowers/specs/`,
+    `${worktreeRoot}/docs/superpowers/plans/`,
+  ];
+  return carveouts.some((prefix) => targetFile.startsWith(prefix));
+}
+
 export function decideEntryGate(ctx: EntryGateContext): GateDecision {
   if (ctx.worktreeRoot === null) {
+    return { allow: true };
+  }
+  if (isPluginManagedFile(ctx.targetFile, ctx.worktreeRoot)) {
     return { allow: true };
   }
   if (ctx.projectConfig === null) {
