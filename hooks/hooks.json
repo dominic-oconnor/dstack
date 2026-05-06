@@ -1,5 +1,5 @@
 {
-  "description": "dstack gates: entry (Edit/Write), pre-commit (Bash matching git commit), pre-push (Bash matching git push or gh pr create).",
+  "description": "dstack: entry gate (Edit/Write), pre-commit + pre-push gates (Bash), Slack notifications (Stop, Notification).",
   "hooks": {
     "PreToolUse": [
       {
@@ -19,6 +19,26 @@
           }
         ],
         "matcher": "Bash"
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/on-stop.sh"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/on-notification.sh"
+          }
+        ]
       }
     ]
   }
