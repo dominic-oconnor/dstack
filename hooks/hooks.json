@@ -1,0 +1,16 @@
+{
+  "description": "dstack entry gate — blocks Edit/Write/NotebookEdit until a current-spec pointer is set in the worktree.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh"
+          }
+        ],
+        "matcher": "Edit|Write|NotebookEdit"
+      }
+    ]
+  }
+}
