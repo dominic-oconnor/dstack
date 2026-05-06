@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "dstack",
-      "source": ".",
+      "source": "./",
       "description": "Standardize idea→ship workflow with gates and attention routing"
     }
   ]
