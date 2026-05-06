@@ -2,5 +2,18 @@
   "name": "dstack",
   "version": "0.1.0",
   "description": "Standardize idea→ship workflow with gates and attention routing",
-  "author": "Dominic O'Connor"
+  "author": "Dominic O'Connor",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh"
+          }
+        ]
+      }
+    ]
+  }
 }
