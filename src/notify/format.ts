@@ -1,0 +1,60 @@
+// Pure functions: session-context construction and message formatting.
+// No I/O. Caller handles env reads, git lookups, and disk.
+
+import { basename } from 'node:path';
+
+export interface SessionContext {
+  /** Basename of the worktree root (the "repo name" for ping purposes). */
+  repo: string;
+  /** Current git branch (or "HEAD" if detached). */
+  branch: string;
+  /** First 6 chars of CLAUDE_SESSION_ID; "anon" when env var missing. */
+  shortSid: string;
+  /** Full CLAUDE_SESSION_ID (used internally for throttle keying); "anon" when missing. */
+  fullSid: string;
+}
+
+export interface SessionInputs {
+  repoRoot: string;
+  branch: string;
+  env: Record<string, string | undefined>;
+}
+
+export function buildSessionContext(inputs: SessionInputs): SessionContext {
+  const repo = basename(inputs.repoRoot);
+  const fullSid = inputs.env.CLAUDE_SESSION_ID ?? 'anon';
+  const shortSid = fullSid === 'anon' ? 'anon' : fullSid.slice(0, 6);
+  return {
+    repo,
+    branch: inputs.branch,
+    shortSid,
+    fullSid,
+  };
+}
+
+export function formatPrefix(ctx: SessionContext): string {
+  return `[${ctx.repo}/${ctx.branch}/s${ctx.shortSid}]`;
+}
+
+export type SlackEvent =
+  | { type: 'notification'; tool: string }
+  | { type: 'stop' }
+  | { type: 'prePushFail'; reason: string }
+  | { type: 'postPushSuccess'; prUrl: string | null }
+  | { type: 'ping'; message: string };
+
+export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
+  const prefix = formatPrefix(ctx);
+  switch (event.type) {
+    case 'notification':
+      return `${prefix} Permission needed: ${event.tool}`;
+    case 'stop':
+      return `${prefix} Idle. Awaiting input.`;
+    case 'prePushFail':
+      return `${prefix} Push blocked: ${event.reason}`;
+    case 'postPushSuccess':
+      return `${prefix} Pushed. PR: ${event.prUrl ?? 'no PR yet'}`;
+    case 'ping':
+      return `${prefix} ${event.message}`;
+  }
+}
