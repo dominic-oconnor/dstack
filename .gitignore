@@ -1,8 +1,9 @@
 # Dependencies
 node_modules/
 
-# Build outputs (we DO commit hooks/dist/ — that's the consumable artifact)
-dist/
+# Build outputs — we DO commit hooks/dist/ (the consumable artifact); only repo-root dist/ is ignored.
+/dist/
+!hooks/dist/
 
 # Editor / OS
 .DS_Store
