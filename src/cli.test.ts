@@ -28,4 +28,9 @@ describe('routeHook', () => {
     const result = await routeHook('bogus', {}, stubs);
     expect(result.allow).toBe(true);
   });
+
+  it('returns allow when stop handler is invoked with empty input', async () => {
+    const result = await routeHook('on-stop', {}, stubs);
+    expect(result.allow).toBe(true);
+  });
 });

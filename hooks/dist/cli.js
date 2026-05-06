@@ -1,9 +1,12 @@
 // src/cli.ts
 import { dirname } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { getWorktreeRoot } from './adapters/git.js';
 import { readCurrentSpecPointer } from './adapters/spec-state.js';
-import { loadProjectConfigFromDisk } from './config/load.js';
+import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
+import { sendSlack } from './adapters/slack.js';
+import { buildSessionContext, formatMessage } from './notify/format.js';
 import { decideEntryGate } from './gates/entry.js';
 import { decidePreCommitGate } from './gates/pre-commit.js';
 import { decidePrePushGate } from './gates/pre-push.js';
@@ -143,18 +146,64 @@ async function handlePreBash(input) {
             findPR: findPRForBranch,
             runGtg,
         });
-        if (!decision.allow)
+        if (!decision.allow) {
+            // Fire Slack on pre-push failure (per spec §8 prePushFail event).
+            await fireSlackForHook(input, { type: 'prePushFail', reason: decision.reason ?? 'unknown' }, 
+            /* throttle */ false);
             return decision;
+        }
     }
     return { allow: true };
 }
-// eslint-disable-next-line @typescript-eslint/require-await
-async function handleStop(_input) {
-    return { allow: true }; // Plan 3: Slack notification.
+async function handleStop(input) {
+    await fireSlackForHook(input, { type: 'stop' }, /* throttle */ false);
+    return { allow: true };
 }
-// eslint-disable-next-line @typescript-eslint/require-await
-async function handleNotification(_input) {
-    return { allow: true }; // Plan 3: Slack notification.
+async function handleNotification(input) {
+    // The hook input may include `tool_name` (the tool Claude is requesting). Default 'unknown'.
+    const tool = input.tool_name ?? 'unknown';
+    await fireSlackForHook(input, { type: 'notification', tool }, /* throttle */ true);
+    return { allow: true };
+}
+/**
+ * Compute session context, check config gates, and fire a Slack ping.
+ * Always returns silently — Slack is informational and must never block a session.
+ */
+async function fireSlackForHook(input, event, throttle) {
+    const cwd = input.cwd ?? process.cwd();
+    const wt = await getWorktreeRoot(cwd);
+    if (wt.kind !== 'inRepo')
+        return;
+    // Check project config: is the event opted-in?
+    const projectCfgRes = loadProjectConfigFromDisk(wt.path);
+    if (projectCfgRes.kind !== 'ok')
+        return;
+    const slackCfg = projectCfgRes.config.notifications.slack;
+    if (!slackCfg.enabled)
+        return;
+    if (!slackCfg.events.includes(event.type))
+        return;
+    // Load global config for the webhook URL + throttle window.
+    const home = homedir();
+    const globalCfgRes = loadGlobalConfigFromDisk(home);
+    const webhookUrl = globalCfgRes.kind === 'ok' && globalCfgRes.config.slack
+        ? globalCfgRes.config.slack.webhookUrl
+        : null;
+    const throttleWindow = globalCfgRes.kind === 'ok' && globalCfgRes.config.slack
+        ? globalCfgRes.config.slack.throttleNotificationSeconds
+        : 60;
+    // Build session context.
+    const branch = (await run('git', ['branch', '--show-current'], { cwd: wt.path })).stdout.trim() || 'HEAD';
+    const ctx = buildSessionContext({ repoRoot: wt.path, branch, env: process.env });
+    const message = formatMessage(event, ctx);
+    // Send. Result is intentionally discarded — sendSlack logs failures internally.
+    await sendSlack({
+        webhookUrl,
+        message,
+        fullSid: ctx.fullSid,
+        homeDir: home,
+        ...(throttle ? { throttleWindowSeconds: throttleWindow } : {}),
+    });
 }
 const HANDLERS = {
     handlePreEdit,
