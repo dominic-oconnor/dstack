@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Build outputs (we DO commit hooks/dist/ — that's the consumable artifact)
+dist/
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+
+# dstack runtime state (this repo dogfoods itself)
+.dstack/
+.worktrees/
+
+# Logs
+*.log
+
+# Env files (never commit secrets)
+.env
+.env.local
