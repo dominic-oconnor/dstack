@@ -1,7 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { resolveNotificationMessage, routeHook, runPingSubcommand } from './cli.js';
-import * as slackModule from './adapters/slack.js';
-import * as gitModule from './adapters/git.js';
+import { sendSlack } from './adapters/slack.js';
+import { getWorktreeRoot } from './adapters/git.js';
+
+vi.mock('./adapters/slack.js', async () => {
+  const actual = await vi.importActual<typeof import('./adapters/slack.js')>('./adapters/slack.js');
+  return {
+    ...actual,
+    sendSlack: vi.fn().mockResolvedValue({ kind: 'sent' }),
+  };
+});
+
+vi.mock('./adapters/git.js', async () => {
+  const actual = await vi.importActual<typeof import('./adapters/git.js')>('./adapters/git.js');
+  return {
+    ...actual,
+    getWorktreeRoot: vi.fn().mockResolvedValue({ kind: 'inRepo', path: '/tmp/x' }),
+  };
+});
 
 describe('routeHook', () => {
   const stubs = {
@@ -74,15 +90,16 @@ describe('resolveNotificationMessage', () => {
 
 describe('ping subcommand', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.restoreAllMocks();
+    vi.mocked(sendSlack).mockClear();
+    vi.mocked(sendSlack).mockResolvedValue({ kind: 'sent' });
+    vi.mocked(getWorktreeRoot).mockClear();
+    vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: '/tmp/x' });
   });
 
   it('reads message from stdin and posts to Slack with manual-ping format', async () => {
-    const sendSpy = vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({ kind: 'sent' });
-    const exitCode = await runPingSubcommand({ stdin: 'help me with auth\n', cwd: process.cwd() });
+    const exitCode = await runPingSubcommand({ stdin: 'help me with auth\n', cwd: '/tmp/x' });
     expect(exitCode).toBe(0);
-    expect(sendSpy).toHaveBeenCalledWith(
+    expect(vi.mocked(sendSlack)).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('Manual ping: help me with auth'),
       }),
@@ -91,33 +108,34 @@ describe('ping subcommand', () => {
 
   it('exits 1 with stderr when stdin is empty', async () => {
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const exitCode = await runPingSubcommand({ stdin: '', cwd: process.cwd() });
+    const exitCode = await runPingSubcommand({ stdin: '', cwd: '/tmp/x' });
     expect(exitCode).toBe(1);
     expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('empty message'));
+    stderrSpy.mockRestore();
   });
 
   it('exits 1 with stderr when cwd is not a git repo', async () => {
     const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    vi.spyOn(gitModule, 'getWorktreeRoot').mockResolvedValue({ kind: 'notInRepo' });
+    vi.mocked(getWorktreeRoot).mockResolvedValueOnce({ kind: 'notInRepo' });
     const exitCode = await runPingSubcommand({ stdin: 'hi', cwd: '/tmp/not-a-repo' });
     expect(exitCode).toBe(1);
     expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('not in a git repo'));
+    stderrSpy.mockRestore();
   });
 
   it('exits 0 even when Slack post fails', async () => {
-    vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({
+    vi.mocked(sendSlack).mockResolvedValueOnce({
       kind: 'error',
       message: 'http 503',
     });
-    const exitCode = await runPingSubcommand({ stdin: 'hi', cwd: process.cwd() });
+    const exitCode = await runPingSubcommand({ stdin: 'hi', cwd: '/tmp/x' });
     expect(exitCode).toBe(0);
   });
 
   it('preserves shell-injection probe text verbatim', async () => {
-    const sendSpy = vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({ kind: 'sent' });
     const probe = 'help me with $(echo pwned)';
-    await runPingSubcommand({ stdin: probe, cwd: process.cwd() });
-    expect(sendSpy).toHaveBeenCalledWith(
+    await runPingSubcommand({ stdin: probe, cwd: '/tmp/x' });
+    expect(vi.mocked(sendSlack)).toHaveBeenCalledWith(
       expect.objectContaining({
         message: expect.stringContaining('Manual ping: help me with $(echo pwned)'),
       }),

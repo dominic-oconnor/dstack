@@ -2,11 +2,9 @@
 import { dirname } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import * as gitModule from './adapters/git.js';
 import { getWorktreeRoot } from './adapters/git.js';
 import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
-import * as slackModule from './adapters/slack.js';
 import { sendSlack } from './adapters/slack.js';
 import { buildSessionContext, formatMessage, type SlackEvent } from './notify/format.js';
 import { decideEntryGate, type GateDecision } from './gates/entry.js';
@@ -75,6 +73,9 @@ export interface PingSubcommandInputs {
  * - Empty stdin → exit 1 with stderr.
  * - Not in a git repo → exit 1 with stderr.
  * - Slack failure → exit 0 (sendSlack logs internally; ping is informational).
+ *
+ * Note: bypasses the project-config event allowlist (notifications.slack.events).
+ * Manual ping is user-initiated — if the user typed the command, they want it to fire.
  */
 export async function runPingSubcommand(inputs: PingSubcommandInputs): Promise<number> {
   const message = inputs.stdin.trim();
@@ -83,7 +84,7 @@ export async function runPingSubcommand(inputs: PingSubcommandInputs): Promise<n
     return 1;
   }
 
-  const wt = await gitModule.getWorktreeRoot(inputs.cwd);
+  const wt = await getWorktreeRoot(inputs.cwd);
   if (wt.kind !== 'inRepo') {
     process.stderr.write('dstack ping: not in a git repo\n');
     return 1;
@@ -101,7 +102,7 @@ export async function runPingSubcommand(inputs: PingSubcommandInputs): Promise<n
       ? globalCfgRes.config.slack.webhookUrl
       : null;
 
-  await slackModule.sendSlack({
+  await sendSlack({
     webhookUrl,
     message: text,
     fullSid: ctx.fullSid,
