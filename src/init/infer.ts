@@ -81,6 +81,9 @@ export function inferFromRepo(repo: string): InferenceResult {
         events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'manual-ping'],
       },
     },
+    metarelay: {
+      compose: 'auto',
+    },
   };
 
   return {

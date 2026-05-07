@@ -228,3 +228,56 @@ notifications:
     }
   });
 });
+
+describe('metarelay schema', () => {
+  const buildYaml = (extra: string): string => `
+version: 1
+respect_metaswarm: false
+git:
+  baseBranch: main
+gates:
+  entry: { enabled: true }
+  preCommit:
+    enabled: true
+  prePush:
+    enabled: false
+notifications:
+  slack:
+    enabled: false
+    events: []
+${extra}`;
+
+  it('accepts auto/always/never values', () => {
+    for (const value of ['auto', 'always', 'never'] as const) {
+      const yaml = buildYaml(`metarelay:
+  compose: ${value}`);
+      const result = parseProjectConfig(yaml);
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.config.metarelay.compose).toBe(value);
+    }
+  });
+
+  it('rejects unknown compose values', () => {
+    const yaml = buildYaml(`metarelay:
+  compose: maybe`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(false);
+  });
+
+  it('defaults to auto when metarelay block omitted', () => {
+    const yaml = buildYaml('');
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.metarelay.compose).toBe('auto');
+  });
+
+  it('defaults to auto when metarelay block is empty', () => {
+    const yaml = buildYaml(`metarelay: {}`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.config.metarelay.compose).toBe('auto');
+  });
+});

@@ -58,6 +58,11 @@ export const ProjectConfigSchema = z
         events: z.array(SlackEventSchema).default([]),
       }),
     }),
+    metarelay: z
+      .object({
+        compose: z.enum(['auto', 'always', 'never']).default('auto'),
+      })
+      .default({ compose: 'auto' }),
   })
   .strict();
 
