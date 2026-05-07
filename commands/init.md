@@ -16,8 +16,6 @@ node ${CLAUDE_PLUGIN_ROOT}/hooks/dist/init-cli.js infer
 
 This returns a JSON object with `detected` (what we found) and `draftConfig` (the proposed `.dstack.yml`).
 
-> If `init-cli.js` does not yet exist (foundation plan only ships the inference *library*), call inference inline: read the repo with `Read`/`Glob` and produce the same shape using the description below.
-
 The detection report includes:
 - `stacks`: array of detected stacks (node, python, rust, go, ruby)
 - `sonarqube`: boolean (sonar-project.properties present)
