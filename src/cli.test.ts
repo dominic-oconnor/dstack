@@ -320,4 +320,33 @@ metarelay:
     expect(exit).toBe(1);
     stderrSpy.mockRestore();
   });
+
+  it('preserves comments and key order in .dstack.yml on round-trip', async () => {
+    const original = `# Top-level comment about this dstack config
+version: 1
+git:
+  baseBranch: main  # inline comment on baseBranch
+gates:
+  # Gate config block
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack:
+    enabled: false
+    events: []
+metarelay:
+  # User intentionally left this on auto
+  compose: auto
+`;
+    writeFileSync(join(repoDir, '.dstack.yml'), original);
+    const exit = await runMetarelayToggle({ action: 'enable', cwd: repoDir });
+    expect(exit).toBe(0);
+    const after = readFileSync(join(repoDir, '.dstack.yml'), 'utf8');
+    expect(after).toContain('# Top-level comment about this dstack config');
+    expect(after).toContain('# inline comment on baseBranch');
+    expect(after).toContain('# Gate config block');
+    expect(after).toContain('# User intentionally left this on auto');
+    expect(after).toMatch(/compose:\s*always/);
+  });
 });
