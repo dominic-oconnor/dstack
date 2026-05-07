@@ -29,10 +29,11 @@ Prefix with `dstack/` to namespace: `dstack/fix-the-login-bug`.
 
 ## Step 3: Create the worktree
 
-Prefer the native `EnterWorktree` tool if available (it handles cleanup and harness integration automatically). If not available, fall back to:
+Use `git worktree add` directly so paths match the `dstack/<slug>` branch convention:
 
 ```bash
-git worktree add .worktrees/<slug> -b dstack/<slug>
+mkdir -p .worktrees
+git worktree add ".worktrees/<slug>" -b "dstack/<slug>"
 ```
 
 Where `<slug>` is the slug from Step 2 (without the `dstack/` prefix).
