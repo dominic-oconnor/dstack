@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { buildSessionContext, formatPrefix, formatMessage } from './format.js';
+import {
+  buildSessionContext,
+  formatPrefix,
+  formatMessage,
+  type SessionContext,
+} from './format.js';
 
 describe('buildSessionContext', () => {
   it('uses first 6 chars of CLAUDE_SESSION_ID', () => {
@@ -80,17 +85,52 @@ describe('formatMessage', () => {
     expect(msg).toBe('[acme/feat/auth/s2af31e] Push blocked: lint failed');
   });
 
-  it('formats postPushSuccess with the PR URL', () => {
+  it('formats postPushSuccess with PR URL', () => {
+    const ctx2: SessionContext = {
+      repo: 'foo',
+      branch: 'bar',
+      shortSid: 'abc123',
+      fullSid: 'abc123def',
+    };
     const msg = formatMessage(
-      { type: 'postPushSuccess', prUrl: 'https://github.com/x/y/pull/42' },
-      ctx,
+      { type: 'postPushSuccess', prUrl: 'https://github.com/o/r/pull/1', nudge: null },
+      ctx2,
     );
-    expect(msg).toBe('[acme/feat/auth/s2af31e] Pushed. PR: https://github.com/x/y/pull/42');
+    expect(msg).toBe('[foo/bar/sabc123] Pushed. PR: https://github.com/o/r/pull/1');
   });
 
-  it('formats postPushSuccess with "no PR yet" when prUrl is null', () => {
-    const msg = formatMessage({ type: 'postPushSuccess', prUrl: null }, ctx);
-    expect(msg).toBe('[acme/feat/auth/s2af31e] Pushed. PR: no PR yet');
+  it('formats postPushSuccess without PR URL', () => {
+    const ctx2: SessionContext = {
+      repo: 'foo',
+      branch: 'bar',
+      shortSid: 'abc123',
+      fullSid: 'abc123def',
+    };
+    const msg = formatMessage(
+      { type: 'postPushSuccess', prUrl: null, nudge: null },
+      ctx2,
+    );
+    expect(msg).toBe('[foo/bar/sabc123] Pushed. (PR not yet created)');
+  });
+
+  it('formats postPushSuccess with nudge appended as second line', () => {
+    const ctx2: SessionContext = {
+      repo: 'foo',
+      branch: 'bar',
+      shortSid: 'abc123',
+      fullSid: 'abc123def',
+    };
+    const msg = formatMessage(
+      {
+        type: 'postPushSuccess',
+        prUrl: 'https://github.com/o/r/pull/1',
+        nudge: '💡 Tip: Add metarelay.',
+      },
+      ctx2,
+    );
+    expect(msg).toBe(
+      '[foo/bar/sabc123] Pushed. PR: https://github.com/o/r/pull/1\n💡 Tip: Add metarelay.',
+    );
   });
 
   it('formats manual-ping with message prefix', () => {

@@ -7,6 +7,7 @@ import {
   runMetarelayStatus,
   runMetarelayHandlers,
   runMetarelayToggle,
+  runShipNotifySubcommand,
 } from './cli.js';
 import { sendSlack } from './adapters/slack.js';
 import { getWorktreeRoot } from './adapters/git.js';
@@ -437,5 +438,100 @@ metarelay: { compose: auto }
 
     const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
     expect(call?.message).toContain('Idle. Awaiting input.');
+  });
+});
+
+describe('ship-notify subcommand', () => {
+  let homeDir: string;
+  let repoDir: string;
+
+  beforeEach(() => {
+    vi.mocked(sendSlack).mockClear();
+    vi.mocked(sendSlack).mockResolvedValue({ kind: 'sent' });
+    vi.mocked(getWorktreeRoot).mockClear();
+    homeDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-sn-h-')));
+    repoDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-sn-r-')));
+    mkdirSync(join(repoDir, '.git'));
+    writeFileSync(
+      join(repoDir, '.dstack.yml'),
+      `version: 1
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack: { enabled: true, events: [postPushSuccess] }
+metarelay: { compose: auto }
+`,
+    );
+    vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: repoDir });
+  });
+
+  afterEach(() => {
+    rmSync(homeDir, { recursive: true, force: true });
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  it('posts Pushed. PR: <url> when prUrl provided', async () => {
+    const exit = await runShipNotifySubcommand({
+      prUrl: 'https://github.com/o/r/pull/1',
+      cwd: repoDir,
+      homeDir,
+    });
+    expect(exit).toBe(0);
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Pushed. PR: https://github.com/o/r/pull/1');
+  });
+
+  it('posts Pushed. (PR not yet created) when prUrl is null', async () => {
+    const exit = await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    expect(exit).toBe(0);
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Pushed. (PR not yet created)');
+  });
+
+  it('exits 1 when cwd is not a git repo', async () => {
+    vi.mocked(getWorktreeRoot).mockResolvedValueOnce({ kind: 'notInRepo' });
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const exit = await runShipNotifySubcommand({ prUrl: null, cwd: '/tmp/x', homeDir });
+    expect(exit).toBe(1);
+    stderrSpy.mockRestore();
+  });
+
+  it('exits 0 even when Slack send fails', async () => {
+    vi.mocked(sendSlack).mockResolvedValueOnce({ kind: 'error', message: 'http 503' });
+    const exit = await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    expect(exit).toBe(0);
+  });
+
+  it('appends metarelay nudge on first call when not configured', async () => {
+    // No ~/.metarelay/config.yaml in homeDir → not configured
+    await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('💡 Tip: Add metarelay');
+  });
+
+  it('suppresses metarelay nudge on second call within session', async () => {
+    await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    vi.mocked(sendSlack).mockClear();
+    await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).not.toContain('💡 Tip:');
+  });
+
+  it('suppresses metarelay nudge when metarelay is configured', async () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(
+      join(homeDir, '.metarelay', 'config.yaml'),
+      `handlers:
+  - name: x
+    event: y
+    action: slack
+`,
+    );
+    await runShipNotifySubcommand({ prUrl: null, cwd: repoDir, homeDir });
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).not.toContain('💡 Tip:');
   });
 });

@@ -7,7 +7,7 @@ import { parseDocument } from 'yaml';
 import { getWorktreeRoot } from './adapters/git.js';
 import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
-import { sendSlack } from './adapters/slack.js';
+import { sendSlack, readNudgeShown, markNudgeShown } from './adapters/slack.js';
 import { buildSessionContext, formatMessage } from './notify/format.js';
 import { readLastAssistantMessage } from './notify/transcript.js';
 import { decideEntryGate } from './gates/entry.js';
@@ -195,6 +195,53 @@ export async function runMetarelayToggle(inputs) {
     writeFileSync(tmpPath, doc.toString(), 'utf8');
     renameSync(tmpPath, yamlPath);
     process.stdout.write(`Set metarelay.compose: ${newValue} in .dstack.yml\n`);
+    return 0;
+}
+const METARELAY_NUDGE = '💡 Tip: Add metarelay to ping you on PR reviews/comments. Run /dstack:metarelay install.';
+/**
+ * Runs the `ship-notify` subcommand: posts the postPushSuccess Slack ping
+ * with the PR URL, optionally appending a one-time-per-session metarelay
+ * nudge for users who have not yet configured metarelay.
+ *
+ * - Not in a git repo → exit 1.
+ * - Slack failure → exit 0 (informational; never blocks shipping).
+ * - No throttle: ship is rare and user-initiated.
+ */
+export async function runShipNotifySubcommand(inputs) {
+    const wt = await getWorktreeRoot(inputs.cwd);
+    if (wt.kind !== 'inRepo') {
+        process.stderr.write('dstack ship-notify: not in a git repo\n');
+        return 1;
+    }
+    // Build session context.
+    const branch = (await run('git', ['branch', '--show-current'], { cwd: wt.path })).stdout.trim() ||
+        'HEAD';
+    const ctx = buildSessionContext({ repoRoot: wt.path, branch, env: process.env });
+    // Decide nudge.
+    const projectCfgRes = loadProjectConfigFromDisk(wt.path);
+    const compose = projectCfgRes.kind === 'ok' ? projectCfgRes.config.metarelay.compose : 'auto';
+    const detection = detectMetarelay(inputs.homeDir);
+    const decision = decideMetarelayCompose(detection, compose);
+    let nudge = null;
+    if (!decision.compose &&
+        decision.reason === 'not-configured' &&
+        !readNudgeShown(inputs.homeDir, ctx.fullSid)) {
+        nudge = METARELAY_NUDGE;
+        markNudgeShown(inputs.homeDir, ctx.fullSid);
+    }
+    // Format and send.
+    const text = formatMessage({ type: 'postPushSuccess', prUrl: inputs.prUrl, nudge }, ctx);
+    const globalCfgRes = loadGlobalConfigFromDisk(inputs.homeDir);
+    const webhookUrl = globalCfgRes.kind === 'ok' && globalCfgRes.config.slack
+        ? globalCfgRes.config.slack.webhookUrl
+        : null;
+    await sendSlack({
+        webhookUrl,
+        message: text,
+        fullSid: ctx.fullSid,
+        homeDir: inputs.homeDir,
+        // No throttle — manual ship-notify always sends.
+    });
     return 0;
 }
 function emitDecision(decision) {
@@ -405,6 +452,22 @@ async function dispatch() {
     if (subcommand === 'metarelay-toggle') {
         const action = process.argv[3];
         const exit = await runMetarelayToggle({ action, cwd: process.cwd() });
+        process.exit(exit);
+    }
+    if (subcommand === 'ship-notify') {
+        let prUrl = null;
+        for (let i = 3; i < process.argv.length; i++) {
+            if (process.argv[i] === '--pr-url') {
+                const val = process.argv[i + 1];
+                prUrl = val && val.length > 0 ? val : null;
+                break;
+            }
+        }
+        const exit = await runShipNotifySubcommand({
+            prUrl,
+            cwd: process.cwd(),
+            homeDir: homedir(),
+        });
         process.exit(exit);
     }
     const hookName = subcommand;

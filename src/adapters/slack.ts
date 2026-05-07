@@ -78,26 +78,60 @@ function throttlePath(homeDir: string, fullSid: string): string {
   return join(homeDir, '.dstack', 'throttle', `${fullSid}.json`);
 }
 
-function readThrottleStamp(homeDir: string, fullSid: string): number | null {
+interface ThrottleFile {
+  lastNotificationAt?: string;
+  metarelayNudgeShown?: boolean;
+}
+
+function readThrottleFile(homeDir: string, fullSid: string): ThrottleFile {
   const path = throttlePath(homeDir, fullSid);
-  if (!existsSync(path)) return null;
+  if (!existsSync(path)) return {};
   try {
-    const parsed = JSON.parse(readFileSync(path, 'utf8')) as { lastNotificationAt?: unknown };
-    if (typeof parsed.lastNotificationAt !== 'string') return null;
-    const time = Date.parse(parsed.lastNotificationAt);
-    return Number.isNaN(time) ? null : time;
+    const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    const out: ThrottleFile = {};
+    if (typeof parsed.lastNotificationAt === 'string') {
+      out.lastNotificationAt = parsed.lastNotificationAt;
+    }
+    if (parsed.metarelayNudgeShown === true) {
+      out.metarelayNudgeShown = true;
+    }
+    return out;
   } catch {
-    return null;
+    return {};
   }
 }
 
-function writeThrottleStamp(homeDir: string, fullSid: string): void {
+function writeThrottleFile(homeDir: string, fullSid: string, data: ThrottleFile): void {
   const dir = join(homeDir, '.dstack', 'throttle');
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const path = throttlePath(homeDir, fullSid);
   const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ lastNotificationAt: new Date().toISOString() }));
+  writeFileSync(tmp, JSON.stringify(data));
   renameSync(tmp, path); // atomic
+}
+
+function readThrottleStamp(homeDir: string, fullSid: string): number | null {
+  const file = readThrottleFile(homeDir, fullSid);
+  if (typeof file.lastNotificationAt !== 'string') return null;
+  const time = Date.parse(file.lastNotificationAt);
+  return Number.isNaN(time) ? null : time;
+}
+
+function writeThrottleStamp(homeDir: string, fullSid: string): void {
+  const current = readThrottleFile(homeDir, fullSid);
+  writeThrottleFile(homeDir, fullSid, {
+    ...current,
+    lastNotificationAt: new Date().toISOString(),
+  });
+}
+
+export function readNudgeShown(homeDir: string, fullSid: string): boolean {
+  return readThrottleFile(homeDir, fullSid).metarelayNudgeShown === true;
+}
+
+export function markNudgeShown(homeDir: string, fullSid: string): void {
+  const current = readThrottleFile(homeDir, fullSid);
+  writeThrottleFile(homeDir, fullSid, { ...current, metarelayNudgeShown: true });
 }
 
 function appendFailureLog(homeDir: string, message: string): void {

@@ -40,7 +40,7 @@ export type SlackEvent =
   | { type: 'notification'; message: string }
   | { type: 'stop'; lastText: string | null }
   | { type: 'prePushFail'; reason: string }
-  | { type: 'postPushSuccess'; prUrl: string | null }
+  | { type: 'postPushSuccess'; prUrl: string | null; nudge: string | null }
   | { type: 'manual-ping'; message: string };
 
 export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
@@ -54,8 +54,12 @@ export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
         : `${prefix} Idle. Awaiting input.`;
     case 'prePushFail':
       return `${prefix} Push blocked: ${event.reason}`;
-    case 'postPushSuccess':
-      return `${prefix} Pushed. PR: ${event.prUrl ?? 'no PR yet'}`;
+    case 'postPushSuccess': {
+      const main = event.prUrl
+        ? `${prefix} Pushed. PR: ${event.prUrl}`
+        : `${prefix} Pushed. (PR not yet created)`;
+      return event.nudge ? `${main}\n${event.nudge}` : main;
+    }
     case 'manual-ping':
       return `${prefix} Manual ping: ${event.message}`;
   }

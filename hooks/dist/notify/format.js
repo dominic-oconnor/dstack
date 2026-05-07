@@ -26,8 +26,12 @@ export function formatMessage(event, ctx) {
                 : `${prefix} Idle. Awaiting input.`;
         case 'prePushFail':
             return `${prefix} Push blocked: ${event.reason}`;
-        case 'postPushSuccess':
-            return `${prefix} Pushed. PR: ${event.prUrl ?? 'no PR yet'}`;
+        case 'postPushSuccess': {
+            const main = event.prUrl
+                ? `${prefix} Pushed. PR: ${event.prUrl}`
+                : `${prefix} Pushed. (PR not yet created)`;
+            return event.nudge ? `${main}\n${event.nudge}` : main;
+        }
         case 'manual-ping':
             return `${prefix} Manual ping: ${event.message}`;
     }
