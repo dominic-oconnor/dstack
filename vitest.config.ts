@@ -7,7 +7,11 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       include: ['src/**/*.ts'],
-      exclude: ['src/**/*.test.ts', 'src/cli.ts'],
+      exclude: [
+        'src/**/*.test.ts',
+        // CLI entry point exercised via spawned-process tests; v8 can't instrument it in-process.
+        'src/init-cli.ts',
+      ],
       thresholds: {
         'src/gates/**': {
           lines: 85,
