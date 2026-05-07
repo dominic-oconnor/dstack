@@ -1,5 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
-import { resolveNotificationMessage, routeHook } from './cli.js';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { resolveNotificationMessage, routeHook, runPingSubcommand } from './cli.js';
+import * as slackModule from './adapters/slack.js';
+import * as gitModule from './adapters/git.js';
 
 describe('routeHook', () => {
   const stubs = {
@@ -67,5 +69,58 @@ describe('resolveNotificationMessage', () => {
 
   it('ignores tool_name when message is absent (tool_name is not the source of truth)', () => {
     expect(resolveNotificationMessage({ tool_name: 'Bash' })).toBe('permission needed');
+  });
+});
+
+describe('ping subcommand', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  it('reads message from stdin and posts to Slack with manual-ping format', async () => {
+    const sendSpy = vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({ kind: 'sent' });
+    const exitCode = await runPingSubcommand({ stdin: 'help me with auth\n', cwd: process.cwd() });
+    expect(exitCode).toBe(0);
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Manual ping: help me with auth'),
+      }),
+    );
+  });
+
+  it('exits 1 with stderr when stdin is empty', async () => {
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const exitCode = await runPingSubcommand({ stdin: '', cwd: process.cwd() });
+    expect(exitCode).toBe(1);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('empty message'));
+  });
+
+  it('exits 1 with stderr when cwd is not a git repo', async () => {
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    vi.spyOn(gitModule, 'getWorktreeRoot').mockResolvedValue({ kind: 'notInRepo' });
+    const exitCode = await runPingSubcommand({ stdin: 'hi', cwd: '/tmp/not-a-repo' });
+    expect(exitCode).toBe(1);
+    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining('not in a git repo'));
+  });
+
+  it('exits 0 even when Slack post fails', async () => {
+    vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({
+      kind: 'error',
+      message: 'http 503',
+    });
+    const exitCode = await runPingSubcommand({ stdin: 'hi', cwd: process.cwd() });
+    expect(exitCode).toBe(0);
+  });
+
+  it('preserves shell-injection probe text verbatim', async () => {
+    const sendSpy = vi.spyOn(slackModule, 'sendSlack').mockResolvedValue({ kind: 'sent' });
+    const probe = 'help me with $(echo pwned)';
+    await runPingSubcommand({ stdin: probe, cwd: process.cwd() });
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Manual ping: help me with $(echo pwned)'),
+      }),
+    );
   });
 });

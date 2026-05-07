@@ -11,17 +11,14 @@ The message: $ARGUMENTS
 
 ## Steps
 
-1. Determine the worktree root: `git rev-parse --show-toplevel` → `<root>`. If not in a git repo, abort: "/dstack:ping must be run inside a git repo."
-2. Fire the ping by piping a synthetic Notification-shaped payload to the dispatcher:
+1. Determine the worktree root: `git rev-parse --show-toplevel`. If not in a git repo, abort with: "/dstack:ping must be run inside a git repo."
 
-```bash
-node ${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js on-notification <<EOF
-{"hook_event_name":"Notification","tool_name":"PING:$ARGUMENTS","cwd":"$(pwd)"}
-EOF
-```
+2. Pipe the message into the dedicated `ping` subcommand. The single-quoted `'EOF'` heredoc disables bash's expansion of the body — anything the user typed (including `$(...)`, backticks, `$VAR`) is preserved literally:
 
-(NOTE: this approach reuses the on-notification handler's Slack plumbing. The `tool_name` field carries the message text, prefixed with `PING:` so the user can recognize it as a manual ping in Slack.)
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" ping <<'EOF'
+   $ARGUMENTS
+   EOF
+   ```
 
-A cleaner future version of `/dstack:ping` will go through a dedicated `cli.ts` subcommand (`node hooks/dist/cli.js ping "<message>"`). For now, reusing the on-notification path keeps the command working without expanding the dispatcher.
-
-3. Confirm to the user: "Pinged Slack: $ARGUMENTS"
+3. If the exit code is 0: tell the user "Pinged Slack: $ARGUMENTS". If non-zero: relay the stderr to the user.

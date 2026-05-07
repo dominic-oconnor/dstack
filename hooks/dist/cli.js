@@ -2,9 +2,11 @@
 import { dirname } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
+import * as gitModule from './adapters/git.js';
 import { getWorktreeRoot } from './adapters/git.js';
 import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
+import * as slackModule from './adapters/slack.js';
 import { sendSlack } from './adapters/slack.js';
 import { buildSessionContext, formatMessage } from './notify/format.js';
 import { decideEntryGate } from './gates/entry.js';
@@ -33,6 +35,42 @@ export async function routeHook(hookName, input, handlers) {
 }
 function readStdin() {
     return readFileSync(0, 'utf8');
+}
+/**
+ * Runs the `ping` subcommand: posts a manual Slack ping with the message
+ * read from stdin. Bypasses the notification throttle. Returns exit code.
+ *
+ * - Empty stdin → exit 1 with stderr.
+ * - Not in a git repo → exit 1 with stderr.
+ * - Slack failure → exit 0 (sendSlack logs internally; ping is informational).
+ */
+export async function runPingSubcommand(inputs) {
+    const message = inputs.stdin.trim();
+    if (!message) {
+        process.stderr.write('dstack ping: empty message\n');
+        return 1;
+    }
+    const wt = await gitModule.getWorktreeRoot(inputs.cwd);
+    if (wt.kind !== 'inRepo') {
+        process.stderr.write('dstack ping: not in a git repo\n');
+        return 1;
+    }
+    const branch = (await run('git', ['branch', '--show-current'], { cwd: wt.path })).stdout.trim() || 'HEAD';
+    const ctx = buildSessionContext({ repoRoot: wt.path, branch, env: process.env });
+    const text = formatMessage({ type: 'manual-ping', message }, ctx);
+    const home = homedir();
+    const globalCfgRes = loadGlobalConfigFromDisk(home);
+    const webhookUrl = globalCfgRes.kind === 'ok' && globalCfgRes.config.slack
+        ? globalCfgRes.config.slack.webhookUrl
+        : null;
+    await slackModule.sendSlack({
+        webhookUrl,
+        message: text,
+        fullSid: ctx.fullSid,
+        homeDir: home,
+        // No throttle — manual ping always sends.
+    });
+    return 0;
 }
 function emitDecision(decision) {
     if (!decision.allow && decision.reason) {
@@ -219,7 +257,15 @@ const HANDLERS = {
     handleNotification,
 };
 async function dispatch() {
-    const hookName = process.argv[2] ?? '';
+    const subcommand = process.argv[2] ?? '';
+    // Manual `ping` subcommand: read message from stdin, post to Slack.
+    // Not a hook — no JSON parsing, exit code reflects success/failure.
+    if (subcommand === 'ping') {
+        const stdin = readStdin();
+        const exitCode = await runPingSubcommand({ stdin, cwd: process.cwd() });
+        process.exit(exitCode);
+    }
+    const hookName = subcommand;
     const raw = readStdin();
     let input = {};
     try {
