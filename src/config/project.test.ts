@@ -149,7 +149,7 @@ notifications:
 });
 
 describe('command field schema migration', () => {
-  const buildYaml = (gateBlock: string) => `
+  const buildYaml = (gateBlock: string): string => `
 version: 1
 respect_metaswarm: false
 git:

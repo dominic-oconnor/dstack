@@ -6,7 +6,7 @@ function usage(): void {
   process.stderr.write('init-cli: usage: init-cli infer [<repo-path>]\n');
 }
 
-async function main(): Promise<number> {
+function main(): number {
   const [, , subcommand, repoArg] = process.argv;
 
   if (!subcommand) {
@@ -32,11 +32,10 @@ async function main(): Promise<number> {
   }
 }
 
-main().then(
-  (code) => process.exit(code),
-  (err: unknown) => {
-    const message = err instanceof Error ? err.message : String(err);
-    process.stderr.write(`init-cli: fatal: ${message}\n`);
-    process.exit(1);
-  },
-);
+try {
+  process.exit(main());
+} catch (err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  process.stderr.write(`init-cli: fatal: ${message}\n`);
+  process.exit(1);
+}

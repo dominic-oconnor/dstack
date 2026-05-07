@@ -99,11 +99,8 @@ describe('ping subcommand', () => {
   it('reads message from stdin and posts to Slack with manual-ping format', async () => {
     const exitCode = await runPingSubcommand({ stdin: 'help me with auth\n', cwd: '/tmp/x' });
     expect(exitCode).toBe(0);
-    expect(vi.mocked(sendSlack)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('Manual ping: help me with auth'),
-      }),
-    );
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Manual ping: help me with auth');
   });
 
   it('exits 1 with stderr when stdin is empty', async () => {
@@ -135,10 +132,7 @@ describe('ping subcommand', () => {
   it('preserves shell-injection probe text verbatim', async () => {
     const probe = 'help me with $(echo pwned)';
     await runPingSubcommand({ stdin: probe, cwd: '/tmp/x' });
-    expect(vi.mocked(sendSlack)).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('Manual ping: help me with $(echo pwned)'),
-      }),
-    );
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Manual ping: help me with $(echo pwned)');
   });
 });

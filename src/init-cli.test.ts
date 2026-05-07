@@ -30,7 +30,7 @@ describe('init-cli', () => {
     const result = await run('node', [CLI_PATH, 'infer', fixtureRepo]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const json = JSON.parse(result.stdout);
+    const json = JSON.parse(result.stdout) as { detected: { stacks: unknown }; draftConfig: unknown };
     expect(json).toHaveProperty('detected');
     expect(json).toHaveProperty('draftConfig');
     expect(json.detected).toHaveProperty('stacks');
@@ -41,7 +41,7 @@ describe('init-cli', () => {
     const result = await run('node', [CLI_PATH, 'infer'], { cwd: fixtureRepo });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    const json = JSON.parse(result.stdout);
+    const json = JSON.parse(result.stdout) as { detected: { stacks: unknown } };
     expect(json.detected).toHaveProperty('stacks');
   });
 

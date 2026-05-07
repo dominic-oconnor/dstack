@@ -4,7 +4,7 @@ import { inferFromRepo } from './init/infer.js';
 function usage() {
     process.stderr.write('init-cli: usage: init-cli infer [<repo-path>]\n');
 }
-async function main() {
+function main() {
     const [, , subcommand, repoArg] = process.argv;
     if (!subcommand) {
         usage();
@@ -27,9 +27,12 @@ async function main() {
         return 1;
     }
 }
-main().then((code) => process.exit(code), (err) => {
+try {
+    process.exit(main());
+}
+catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     process.stderr.write(`init-cli: fatal: ${message}\n`);
     process.exit(1);
-});
+}
 //# sourceMappingURL=init-cli.js.map
