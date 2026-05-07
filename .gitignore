@@ -5,6 +5,9 @@ node_modules/
 /dist/
 !hooks/dist/
 
+# Test coverage output
+/coverage/
+
 # Editor / OS
 .DS_Store
 .vscode/

@@ -9,8 +9,18 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.test.ts', 'src/cli.ts'],
       thresholds: {
-        // Per spec §14: ≥85% on gates and config; adapters are best-effort.
-        // We enforce thresholds per-directory below once those files exist.
+        'src/gates/**': {
+          lines: 85,
+          functions: 85,
+          statements: 85,
+          branches: 85,
+        },
+        'src/config/**': {
+          lines: 85,
+          functions: 85,
+          statements: 85,
+          branches: 85,
+        },
       },
     },
   },
