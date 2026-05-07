@@ -69,6 +69,40 @@ describe('detectMetarelay', () => {
     expect(result.handlers).toEqual([]);
   });
 
+  it('returns invalid when handlers is a string', () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), 'handlers: slack\n');
+    const result = detectMetarelay(homeDir);
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    expect(result.error).toMatch(/handlers must be an array/i);
+  });
+
+  it('returns invalid when handlers is an object', () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), 'handlers:\n  name: x\n');
+    const result = detectMetarelay(homeDir);
+    expect(result.kind).toBe('invalid');
+  });
+
+  it('returns invalid when YAML root is an array', () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), '- a: 1\n');
+    const result = detectMetarelay(homeDir);
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    expect(result.error).toMatch(/array/i);
+  });
+
+  it('treats empty file as configured with no handlers', () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), '');
+    const result = detectMetarelay(homeDir);
+    expect(result.kind).toBe('configured');
+    if (result.kind !== 'configured') return;
+    expect(result.handlers).toEqual([]);
+  });
+
   it('marks unknown actions as "unknown"', () => {
     mkdirSync(join(homeDir, '.metarelay'));
     writeFileSync(

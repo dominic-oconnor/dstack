@@ -39,10 +39,37 @@ export function detectMetarelay(homeDir) {
             error: err instanceof Error ? err.message : String(err),
         };
     }
-    if (parsed === null || typeof parsed !== 'object') {
+    // Empty file or `null` document → treat as configured with no handlers.
+    if (parsed === null || parsed === undefined) {
         return { kind: 'configured', configPath, handlers: [] };
     }
+    // Array at root is malformed (config must be a mapping).
+    if (Array.isArray(parsed)) {
+        return {
+            kind: 'invalid',
+            configPath,
+            error: 'config root must be a mapping (object), got array',
+        };
+    }
+    if (typeof parsed !== 'object') {
+        return {
+            kind: 'invalid',
+            configPath,
+            error: `config root must be a mapping (object), got ${typeof parsed}`,
+        };
+    }
     const root = parsed;
+    // `handlers` key is optional; if present (and not null) it must be an array.
+    if ('handlers' in root && root.handlers !== null && root.handlers !== undefined) {
+        if (!Array.isArray(root.handlers)) {
+            const actualType = typeof root.handlers === 'object' ? 'object' : typeof root.handlers;
+            return {
+                kind: 'invalid',
+                configPath,
+                error: `handlers must be an array, got ${actualType}`,
+            };
+        }
+    }
     const rawHandlers = Array.isArray(root.handlers) ? root.handlers : [];
     const handlers = rawHandlers
         .map(parseHandler)
