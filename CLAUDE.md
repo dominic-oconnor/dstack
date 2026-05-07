@@ -27,3 +27,23 @@ All shell-outs use `execFile` (via `src/utils/run.ts`), never `exec` with string
 - `vitest run` — full test suite
 - `vitest` — watch mode
 - Coverage target: ≥85% on `src/gates/` and `src/config/`
+
+---
+
+## Composition with metarelay
+
+dstack works standalone and gets richer when [metarelay](https://github.com/dsifry/metarelay) is also installed. metarelay is a separate tool that routes GitHub webhook events into Slack pings or `claude -p` invocations.
+
+| Event | Without metarelay | With metarelay |
+|---|---|---|
+| Permission needed | Slack ping | Slack ping (same) |
+| Idle | Slack ping with last assistant message | Slack ping (same) |
+| Pre-push gate fails | Slack ping with reason | Slack ping (same) |
+| Push succeeds (PR) | Slack ping with PR URL | Slack ping (same) |
+| Manual `/dstack:ping` | Slack ping | Slack ping (same) |
+| **PR review submitted** | Silent | Slack ping with reviewer + URL |
+| **PR comment created** | Silent | Slack ping with comment + author |
+| **CI failure** | Silent | Slack ping with workflow URL |
+| **Workflow-run failure** | Silent | Slack ping |
+
+Run `/dstack:metarelay status` to see your config. Run `/dstack:metarelay install` for the install walkthrough.
