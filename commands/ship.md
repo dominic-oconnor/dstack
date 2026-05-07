@@ -53,8 +53,19 @@ gh pr create \
 rm -f .dstack/current-spec .dstack/current-plan .dstack/task-meta.json
 ```
 
-## Step 6: Confirm (Slack ping deferred to Plan 4)
+## Step 6: Slack ping with PR URL
 
-Tell the user: "Shipped. PR: <url>. State cleared. (TODO Plan 4: post Slack ping with PR URL.)"
+Capture the PR URL (may be empty if no PR was created in Step 4):
 
-> NOTE: The post-push success Slack ping requires a `cli.ts ship-notify` subcommand to know the PR URL. Plan 4 will add it alongside the metarelay command's cli touches. For now, ship Step 6 just prints to the user; the in-band Slack ping arrives in v0.4.0.
+```bash
+pr_url=$(gh pr view "$(git branch --show-current)" --json url --jq '.url' 2>/dev/null || echo "")
+```
+
+Fire the Slack ping:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" ship-notify --pr-url "$pr_url"
+```
+
+If exit 0: tell the user "Shipped. PR: $pr_url. State cleared."
+If non-zero: relay stderr to the user.
