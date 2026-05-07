@@ -101,10 +101,6 @@ describe('resolveNotificationMessage', () => {
   it('falls back to "permission needed" when message is whitespace-only', () => {
     expect(resolveNotificationMessage({ message: '   ' })).toBe('permission needed');
   });
-
-  it('ignores tool_name when message is absent (tool_name is not the source of truth)', () => {
-    expect(resolveNotificationMessage({ tool_name: 'Bash' })).toBe('permission needed');
-  });
 });
 
 describe('ping subcommand', () => {

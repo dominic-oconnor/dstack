@@ -2,17 +2,17 @@
 
 Items considered and consciously deferred. Each entry: what, why deferred, where to pick up.
 
-## Deferred to Plan 4b (metarelay)
+## Deferred to Plan 4c (bidirectional Slack reply)
 
-### `cli.ts ship-notify` subcommand
-- **What:** postPushSuccess Slack ping on successful `/dstack:ship`.
-- **Why deferred:** Feature-shaped, wants its own design conversation alongside metarelay's bidirectional reply (which routes Slack threads back into the originating session via `RemoteTrigger`).
-- **Pick up:** Plan 4b spec, "Notification model extensions" section.
+### Bidirectional Slack reply via `RemoteTrigger`
+- **What:** When a user replies to a dstack Slack thread, metarelay receives the Slack event webhook and triggers a `claude -p` for the originating session. Requires session-ID round-tripping in the Slack message format.
+- **Why deferred:** Substantial new design (session-ID round-tripping, RemoteTrigger handler config, Slack-event flow). Plan 4b focused on outbound-only metarelay integration.
+- **Pick up:** Plan 4c spec.
 
-### Stop hook transcript parsing for "Last: <truncated>"
-- **What:** Plan 3 spec called for the Stop event's Slack message to include the last few lines of Claude's transcript (e.g., `[<sid>] Idle. Last: "<truncated 80c>"`). Plan 3 shipped without it; current message is `[<sid>] Idle. Awaiting input.`
-- **Why deferred:** Requires reading Claude Code's transcript JSONL format from `transcript_path`. We haven't reverse-engineered the message-shape envelope and didn't want to block Plan 3 on it.
-- **Pick up:** Plan 4b or later.
+### Daemon liveness probing for metarelay
+- **What:** v1 metarelay detection is filesystem-only — `/dstack:metarelay status` is honest about not verifying daemon liveness.
+- **Why deferred:** metarelay's status contract (CLI command? PID file? HTTP endpoint?) isn't yet known.
+- **Pick up:** Plan 4c+ when metarelay's contract is documented.
 
 ## Deferred indefinitely (revisit on real failure)
 
@@ -21,15 +21,15 @@ Items considered and consciously deferred. Each entry: what, why deferred, where
 - **Why deferred:** No recorded mismatch. Speculative broadening risks regressing the current format. The `unparseable` discriminator already returns `result.stdout.slice(-500)` so a real failure surfaces with diagnostic context.
 - **Pick up:** When an `unparseable` shows up in `~/.dstack/logs/` or in a real `/dstack:ship` failure mode.
 
-### `HookInput.tool_name?` field on `src/cli.ts`
-- **What:** After Plan 4a Task 2, no production code reads `input.tool_name` anymore — the Notification handler reads `input.message`. The `tool_name?: string` field on `HookInput` is silent dead code.
-- **Why deferred:** Code quality reviewer flagged this in T2 review. Cost of removal is one line; benefit is marginal. Not blocking.
-- **Pick up:** Sweep during any future `cli.ts` refactor; or delete in Plan 4b if convenient.
-
 ### `pre-push.ts` branch coverage at 78.37%
 - **What:** `src/gates/pre-push.ts` has 78.37% branch coverage in isolation. Coverage threshold currently passes only because the per-glob aggregate (`src/gates/**`) is 85.5%.
 - **Why deferred:** Adding more uncovered branches in `pre-push.ts` could push the aggregate below 85% and trip CI in surprising ways. Not currently broken.
 - **Pick up:** If the threshold trips in a future PR, add targeted tests for the `pre-push.ts` branches under `src/gates/pre-push.ts:80-107`.
+
+### `src/cli.ts` size approaching 600 lines
+- **What:** `src/cli.ts` now contains the dispatcher plus 5 subcommand bodies (ping, metarelay-status, metarelay-handlers, metarelay-toggle, ship-notify). Plan 4a's T4 review flagged the dual-import seam concern; Plan 4b's T3 review flagged the file size.
+- **Why deferred:** The natural extraction is `src/subcommands/*.ts` (one file per subcommand) leaving `cli.ts` as a pure dispatcher. Doing the refactor mid-Plan-4b would have churned through every other task.
+- **Pick up:** Before the next subcommand lands (likely Plan 4c's bidirectional Slack reply trigger).
 
 ## Infrastructure (no plan owner yet)
 

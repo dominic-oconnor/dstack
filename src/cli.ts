@@ -23,7 +23,6 @@ import { run } from './utils/run.js';
 
 interface HookInput {
   hook_event_name?: string;
-  tool_name?: string;
   message?: string;
   tool_input?: {
     file_path?: string;
