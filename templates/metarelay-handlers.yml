@@ -1,0 +1,19 @@
+# dstack handlers for metarelay
+# Drop this under the `handlers:` key in ~/.metarelay/config.yaml.
+# Customize event filters and Slack channels to match your setup.
+
+- name: dstack-pr-review-ping
+  event: pull_request.review.submitted
+  action: slack
+  message: "[{{repo.name}}/{{pr.head_ref}}] PR review by {{review.user.login}}: {{pr.html_url}}"
+
+- name: dstack-pr-comment-ping
+  event: issue_comment.created
+  action: slack
+  message: "[{{repo.name}}/{{issue.number}}] {{comment.user.login}} commented: {{comment.body | truncate(80) }}"
+
+- name: dstack-ci-failure-ping
+  event: workflow_run.completed
+  filter: "{{workflow_run.conclusion}} == 'failure'"
+  action: slack
+  message: "[{{repo.name}}] CI failed on {{workflow_run.head_branch}}: {{workflow_run.html_url}}"

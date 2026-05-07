@@ -1,7 +1,24 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { resolveNotificationMessage, routeHook, runPingSubcommand } from './cli.js';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import {
+  resolveNotificationMessage,
+  routeHook,
+  runPingSubcommand,
+  runMetarelayStatus,
+  runMetarelayHandlers,
+  runMetarelayToggle,
+} from './cli.js';
 import { sendSlack } from './adapters/slack.js';
 import { getWorktreeRoot } from './adapters/git.js';
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  realpathSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 vi.mock('./adapters/slack.js', async () => {
   const actual = await vi.importActual<typeof import('./adapters/slack.js')>('./adapters/slack.js');
@@ -134,5 +151,173 @@ describe('ping subcommand', () => {
     await runPingSubcommand({ stdin: probe, cwd: '/tmp/x' });
     const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
     expect(call?.message).toContain('Manual ping: help me with $(echo pwned)');
+  });
+});
+
+describe('metarelay-status subcommand', () => {
+  let homeDir: string;
+  let repoDir: string;
+
+  beforeEach(() => {
+    homeDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-mrs-h-')));
+    repoDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-mrs-r-')));
+    mkdirSync(join(repoDir, '.git'));
+    writeFileSync(
+      join(repoDir, '.dstack.yml'),
+      `version: 1
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack: { enabled: false, events: [] }
+metarelay: { compose: auto }
+`,
+    );
+    vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: repoDir });
+  });
+
+  afterEach(() => {
+    rmSync(homeDir, { recursive: true, force: true });
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  it('reports not configured when ~/.metarelay/config.yaml is missing', async () => {
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayStatus({ homeDir, cwd: repoDir });
+    expect(exit).toBe(0);
+    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('not configured');
+    expect(out).toContain('/dstack:metarelay install');
+    stdoutSpy.mockRestore();
+  });
+
+  it('reports configured with handler list', async () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(
+      join(homeDir, '.metarelay', 'config.yaml'),
+      `handlers:
+  - name: pr-ping
+    event: pull_request.review.submitted
+    action: slack
+`,
+    );
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayStatus({ homeDir, cwd: repoDir });
+    expect(exit).toBe(0);
+    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('configured');
+    expect(out).toContain('pr-ping');
+    expect(out).toContain('liveness not verified');
+    stdoutSpy.mockRestore();
+  });
+
+  it('reports invalid when YAML malformed', async () => {
+    mkdirSync(join(homeDir, '.metarelay'));
+    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), ': : :');
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayStatus({ homeDir, cwd: repoDir });
+    expect(exit).toBe(0);
+    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('invalid config');
+    stdoutSpy.mockRestore();
+  });
+
+  it('reports forced-never when compose: never', async () => {
+    writeFileSync(
+      join(repoDir, '.dstack.yml'),
+      `version: 1
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack: { enabled: false, events: [] }
+metarelay: { compose: never }
+`,
+    );
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayStatus({ homeDir, cwd: repoDir });
+    expect(exit).toBe(0);
+    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('disabled by .dstack.yml');
+    stdoutSpy.mockRestore();
+  });
+});
+
+describe('metarelay-handlers subcommand', () => {
+  it('writes contents of templates/metarelay-handlers.yml to stdout', async () => {
+    const stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayHandlers();
+    expect(exit).toBe(0);
+    const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('dstack-pr-review-ping');
+    expect(out).toContain('event:');
+    expect(out).toContain('action: slack');
+    stdoutSpy.mockRestore();
+  });
+});
+
+describe('metarelay-toggle subcommand', () => {
+  let repoDir: string;
+
+  beforeEach(() => {
+    repoDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-mrt-')));
+    mkdirSync(join(repoDir, '.git'));
+    writeFileSync(
+      join(repoDir, '.dstack.yml'),
+      `version: 1
+git:
+  baseBranch: main
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack:
+    enabled: false
+    events: []
+metarelay:
+  compose: auto
+`,
+    );
+    vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: repoDir });
+  });
+
+  afterEach(() => {
+    rmSync(repoDir, { recursive: true, force: true });
+  });
+
+  it('enable sets metarelay.compose: always', async () => {
+    const exit = await runMetarelayToggle({ action: 'enable', cwd: repoDir });
+    expect(exit).toBe(0);
+    const text = readFileSync(join(repoDir, '.dstack.yml'), 'utf8');
+    expect(text).toMatch(/compose:\s*always/);
+  });
+
+  it('disable sets metarelay.compose: never', async () => {
+    const exit = await runMetarelayToggle({ action: 'disable', cwd: repoDir });
+    expect(exit).toBe(0);
+    const text = readFileSync(join(repoDir, '.dstack.yml'), 'utf8');
+    expect(text).toMatch(/compose:\s*never/);
+  });
+
+  it('errors when .dstack.yml is missing', async () => {
+    rmSync(join(repoDir, '.dstack.yml'));
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayToggle({ action: 'enable', cwd: repoDir });
+    expect(exit).toBe(1);
+    const out = stderrSpy.mock.calls.map((c) => String(c[0])).join('');
+    expect(out).toContain('.dstack.yml');
+    stderrSpy.mockRestore();
+  });
+
+  it('errors on invalid action argument', async () => {
+    const stderrSpy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const exit = await runMetarelayToggle({ action: 'frobulate' as 'enable', cwd: repoDir });
+    expect(exit).toBe(1);
+    stderrSpy.mockRestore();
   });
 });
