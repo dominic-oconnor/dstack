@@ -57,8 +57,8 @@ describe('inferFromRepo', () => {
       JSON.stringify({ scripts: { lint: 'eslint .', build: 'tsc', test: 'vitest run' } }),
     );
     const inferred = inferFromRepo(repo);
-    expect(inferred.draftConfig.gates.preCommit.lint).toBe('npm run lint');
-    expect(inferred.draftConfig.gates.preCommit.test).toBe('npm test');
+    expect(inferred.draftConfig.gates.preCommit.lint).toEqual(['npm', 'run', 'lint']);
+    expect(inferred.draftConfig.gates.preCommit.test).toEqual(['npm', 'test']);
   });
 
   it('reports gitignore status', () => {

@@ -7,9 +7,9 @@ describe('decidePreCommitGate', () => {
     gates: {
       preCommit: {
         enabled: true,
-        lint: 'npm run lint',
-        build: 'npm run build',
-        test: 'npm test',
+        lint: ['npm', 'run', 'lint'],
+        build: ['npm', 'run', 'build'],
+        test: ['npm', 'test'],
       },
     },
   };
@@ -54,9 +54,9 @@ describe('decidePreCommitGate', () => {
     });
     expect(result.allow).toBe(true);
     expect(runCmd.mock.calls.map((c: unknown[]) => c[0])).toEqual([
-      'npm run lint',
-      'npm run build',
-      'npm test',
+      ['npm', 'run', 'lint'],
+      ['npm', 'run', 'build'],
+      ['npm', 'test'],
     ]);
   });
 
@@ -95,14 +95,22 @@ describe('decidePreCommitGate', () => {
       projectConfig: {
         ...baseProjectConfig,
         gates: {
-          preCommit: { enabled: true, lint: 'npm run lint', build: null, test: 'npm test' },
+          preCommit: {
+            enabled: true,
+            lint: ['npm', 'run', 'lint'],
+            build: null,
+            test: ['npm', 'test'],
+          },
         },
       },
       runCommand: runCmd,
       isInRebase: false,
     });
     expect(result.allow).toBe(true);
-    expect(runCmd.mock.calls.map((c: unknown[]) => c[0])).toEqual(['npm run lint', 'npm test']);
+    expect(runCmd.mock.calls.map((c: unknown[]) => c[0])).toEqual([
+      ['npm', 'run', 'lint'],
+      ['npm', 'test'],
+    ]);
   });
 
   it('allows when preCommit.enabled is false', async () => {
@@ -111,7 +119,7 @@ describe('decidePreCommitGate', () => {
       projectConfig: {
         ...baseProjectConfig,
         gates: {
-          preCommit: { enabled: false, lint: 'x', build: 'y', test: 'z' },
+          preCommit: { enabled: false, lint: ['x'], build: ['y'], test: ['z'] },
         },
       },
       runCommand: runCmd,

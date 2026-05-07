@@ -9,12 +9,17 @@ describe('ProjectConfigSchema', () => {
       git: { baseBranch: 'main' },
       gates: {
         entry: { enabled: true },
-        preCommit: { enabled: true, lint: 'npm run lint', build: 'npm run build', test: 'npm test' },
+        preCommit: {
+          enabled: true,
+          lint: ['npm', 'run', 'lint'],
+          build: ['npm', 'run', 'build'],
+          test: ['npm', 'test'],
+        },
         prePush: {
           enabled: true,
           bypassMinDiffLines: 10,
           codeReviewer: { enabled: true },
-          sonarqube: { enabled: false, minDiffLines: 200, command: 'sonar-scanner' },
+          sonarqube: { enabled: false, minDiffLines: 200, command: ['sonar-scanner'] },
           coderabbit: { enabled: false, minDiffLines: 200 },
           gtg: { enabled: true },
         },
@@ -70,14 +75,14 @@ gates:
   entry: { enabled: true }
   preCommit:
     enabled: true
-    lint: "npm run lint"
-    build: "npm run build"
-    test: "npm test"
+    lint: ["npm", "run", "lint"]
+    build: ["npm", "run", "build"]
+    test: ["npm", "test"]
   prePush:
     enabled: true
     bypassMinDiffLines: 10
     codeReviewer: { enabled: true }
-    sonarqube: { enabled: false, minDiffLines: 200, command: "sonar-scanner" }
+    sonarqube: { enabled: false, minDiffLines: 200, command: ["sonar-scanner"] }
     coderabbit: { enabled: false, minDiffLines: 200 }
     gtg: { enabled: true }
 notifications:
@@ -105,6 +110,87 @@ notifications:
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors[0]).toMatch(/version/);
+    }
+  });
+});
+
+describe('command field schema migration', () => {
+  const buildYaml = (gateBlock: string) => `
+version: 1
+respect_metaswarm: false
+git:
+  baseBranch: main
+gates:
+  entry: { enabled: true }
+${gateBlock}
+notifications:
+  slack:
+    enabled: false
+    events: []
+`;
+
+  it('accepts array form for lint/build/test', () => {
+    const yaml = buildYaml(`  preCommit:
+    enabled: true
+    lint: ["npm", "run", "lint"]
+    build: ["npm", "run", "build"]
+    test: ["npm", "test"]
+  prePush:
+    enabled: true
+    bypassMinDiffLines: 10
+    codeReviewer: { enabled: true }
+    sonarqube:
+      enabled: false
+      minDiffLines: 200
+      command: ["sonar-scanner", "-Dsonar.projectKey=foo"]
+    coderabbit: { enabled: false, minDiffLines: 200 }
+    gtg: { enabled: true }`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.config.gates.preCommit.lint).toEqual(['npm', 'run', 'lint']);
+      expect(result.config.gates.preCommit.build).toEqual(['npm', 'run', 'build']);
+      expect(result.config.gates.preCommit.test).toEqual(['npm', 'test']);
+      expect(result.config.gates.prePush.sonarqube.command).toEqual([
+        'sonar-scanner',
+        '-Dsonar.projectKey=foo',
+      ]);
+    }
+  });
+
+  it('rejects string form for lint with a clear error', () => {
+    const yaml = buildYaml(`  preCommit:
+    enabled: true
+    lint: "npm run lint"
+  prePush:
+    enabled: false`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.join(' ')).toMatch(/array of argv strings/i);
+    }
+  });
+
+  it('rejects empty array for lint', () => {
+    const yaml = buildYaml(`  preCommit:
+    enabled: true
+    lint: []
+  prePush:
+    enabled: false`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(false);
+  });
+
+  it('accepts null for lint', () => {
+    const yaml = buildYaml(`  preCommit:
+    enabled: true
+    lint: null
+  prePush:
+    enabled: false`);
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.config.gates.preCommit.lint).toBeNull();
     }
   });
 });

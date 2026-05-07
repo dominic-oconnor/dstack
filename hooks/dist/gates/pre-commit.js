@@ -9,18 +9,18 @@ export async function decidePreCommitGate(ctx) {
     if (!cfg.enabled)
         return { allow: true };
     const stepsToRun = [];
-    if (cfg.lint)
-        stepsToRun.push({ name: 'lint', command: cfg.lint });
-    if (cfg.build)
-        stepsToRun.push({ name: 'build', command: cfg.build });
-    if (cfg.test)
-        stepsToRun.push({ name: 'test', command: cfg.test });
+    if (cfg.lint && cfg.lint.length > 0)
+        stepsToRun.push({ name: 'lint', argv: cfg.lint });
+    if (cfg.build && cfg.build.length > 0)
+        stepsToRun.push({ name: 'build', argv: cfg.build });
+    if (cfg.test && cfg.test.length > 0)
+        stepsToRun.push({ name: 'test', argv: cfg.test });
     for (const step of stepsToRun) {
-        const result = await ctx.runCommand(step.command);
+        const result = await ctx.runCommand(step.argv);
         if (!result.ok) {
             return {
                 allow: false,
-                reason: `Pre-commit gate failed at "${step.name}" step (\`${step.command}\`):\n` +
+                reason: `Pre-commit gate failed at "${step.name}" step (\`${step.argv.join(' ')}\`):\n` +
                     `${result.stderr || result.stdout || '(no output)'}`,
             };
         }

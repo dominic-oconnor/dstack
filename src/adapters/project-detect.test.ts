@@ -32,42 +32,42 @@ describe('detectProject', () => {
     );
     const result = detectProject(tmp);
     expect(result.stacks).toContain('node');
-    expect(result.suggested.lint).toBe('npm run lint');
-    expect(result.suggested.build).toBe('npm run build');
-    expect(result.suggested.test).toBe('npm test');
+    expect(result.suggested.lint).toEqual(['npm', 'run', 'lint']);
+    expect(result.suggested.build).toEqual(['npm', 'run', 'build']);
+    expect(result.suggested.test).toEqual(['npm', 'test']);
   });
 
   it('detects node and falls back to defaults when scripts are missing', () => {
     writeFileSync(join(tmp, 'package.json'), JSON.stringify({}));
     const result = detectProject(tmp);
     expect(result.stacks).toContain('node');
-    expect(result.suggested.lint).toBe('eslint .');
+    expect(result.suggested.lint).toEqual(['eslint', '.']);
     expect(result.suggested.build).toBeNull();
-    expect(result.suggested.test).toBe('npm test');
+    expect(result.suggested.test).toEqual(['npm', 'test']);
   });
 
   it('detects python from pyproject.toml', () => {
     writeFileSync(join(tmp, 'pyproject.toml'), '[project]\nname = "x"\n');
     const result = detectProject(tmp);
     expect(result.stacks).toContain('python');
-    expect(result.suggested.lint).toBe('ruff check .');
-    expect(result.suggested.test).toBe('pytest');
+    expect(result.suggested.lint).toEqual(['ruff', 'check', '.']);
+    expect(result.suggested.test).toEqual(['pytest']);
   });
 
   it('detects rust from Cargo.toml', () => {
     writeFileSync(join(tmp, 'Cargo.toml'), '[package]\nname = "x"\nversion = "0.1.0"\n');
     const result = detectProject(tmp);
     expect(result.stacks).toContain('rust');
-    expect(result.suggested.lint).toBe('cargo clippy');
-    expect(result.suggested.build).toBe('cargo build');
-    expect(result.suggested.test).toBe('cargo test');
+    expect(result.suggested.lint).toEqual(['cargo', 'clippy']);
+    expect(result.suggested.build).toEqual(['cargo', 'build']);
+    expect(result.suggested.test).toEqual(['cargo', 'test']);
   });
 
   it('detects go from go.mod', () => {
     writeFileSync(join(tmp, 'go.mod'), 'module x\n');
     const result = detectProject(tmp);
     expect(result.stacks).toContain('go');
-    expect(result.suggested.test).toBe('go test ./...');
+    expect(result.suggested.test).toEqual(['go', 'test', './...']);
   });
 
   it('reports multi-stack repos but picks the first stack for suggestions', () => {
@@ -75,6 +75,6 @@ describe('detectProject', () => {
     writeFileSync(join(tmp, 'pyproject.toml'), '[project]\nname = "x"\n');
     const result = detectProject(tmp);
     expect(result.stacks.length).toBe(2);
-    expect(result.suggested.test).toBe('npm test');
+    expect(result.suggested.test).toEqual(['npm', 'test']);
   });
 });

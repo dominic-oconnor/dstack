@@ -13,7 +13,7 @@ export interface PrePushContext {
         enabled: boolean;
         bypassMinDiffLines: number;
         codeReviewer: { enabled: boolean };
-        sonarqube: { enabled: boolean; minDiffLines: number; command: string };
+        sonarqube: { enabled: boolean; minDiffLines: number; command: string[] };
         coderabbit: { enabled: boolean; minDiffLines: number };
         gtg: { enabled: boolean };
       };
@@ -25,7 +25,7 @@ export interface PrePushContext {
   latestCommitMessage: string;
   changeset: Changeset;
   runPrReview: (repoRoot: string) => Promise<ReviewResult>;
-  runSonar: (cmd: string, repoRoot: string) => Promise<{ ok: boolean; criticalIssues: string[] }>;
+  runSonar: (argv: string[], repoRoot: string) => Promise<{ ok: boolean; criticalIssues: string[] }>;
   runCoderabbit: (repoRoot: string) => Promise<{ ok: boolean; blockers: string[] }>;
   findPR: (repoRoot: string, branch: string) => Promise<PR | null>;
   runGtg: (prNumber: number, repoRoot: string) => Promise<GtgResult>;

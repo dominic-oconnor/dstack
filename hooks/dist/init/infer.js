@@ -53,7 +53,7 @@ export function inferFromRepo(repo) {
                 sonarqube: {
                     enabled: sonarqube,
                     minDiffLines: 200,
-                    command: 'sonar-scanner',
+                    command: ['sonar-scanner'],
                 },
                 coderabbit: { enabled: coderabbit, minDiffLines: 200 },
                 gtg: { enabled: true },

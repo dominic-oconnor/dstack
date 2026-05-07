@@ -12,9 +12,9 @@ gates:
     enabled: true
   preCommit:
     enabled: true
-    lint: "npm run lint"
-    build: "npm run build"
-    test: "npm test"
+    lint: ["npm", "run", "lint"]
+    build: ["npm", "run", "build"]
+    test: ["npm", "test"]
   prePush:
     enabled: true
     bypassMinDiffLines: 10
@@ -23,7 +23,7 @@ gates:
     sonarqube:
       enabled: false
       minDiffLines: 200
-      command: "sonar-scanner"
+      command: ["sonar-scanner"]
     coderabbit:
       enabled: false
       minDiffLines: 200

@@ -7,6 +7,10 @@ const SlackEventSchema = z.enum([
     'postPushSuccess',
     'ping',
 ]);
+const ARGV_MESSAGE = 'must be a non-empty array of argv strings, e.g., ["npm","run","lint"]';
+const argvSchema = z
+    .array(z.string(), { invalid_type_error: ARGV_MESSAGE, required_error: ARGV_MESSAGE })
+    .min(1, ARGV_MESSAGE);
 export const ProjectConfigSchema = z
     .object({
     version: z.literal(1),
@@ -20,9 +24,9 @@ export const ProjectConfigSchema = z
         }),
         preCommit: z.object({
             enabled: z.boolean(),
-            lint: z.string().nullable().optional(),
-            build: z.string().nullable().optional(),
-            test: z.string().nullable().optional(),
+            lint: argvSchema.nullable().optional(),
+            build: argvSchema.nullable().optional(),
+            test: argvSchema.nullable().optional(),
         }),
         prePush: z.object({
             enabled: z.boolean(),
@@ -32,9 +36,9 @@ export const ProjectConfigSchema = z
                 .object({
                 enabled: z.boolean(),
                 minDiffLines: z.number().int().nonnegative().default(200),
-                command: z.string().default('sonar-scanner'),
+                command: argvSchema.default(['sonar-scanner']),
             })
-                .default({ enabled: false, minDiffLines: 200, command: 'sonar-scanner' }),
+                .default({ enabled: false, minDiffLines: 200, command: ['sonar-scanner'] }),
             coderabbit: z
                 .object({
                 enabled: z.boolean(),

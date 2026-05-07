@@ -137,11 +137,10 @@ async function handlePreBash(input: HookInput): Promise<GateDecision> {
     const decision = await decidePreCommitGate({
       projectConfig: preCommitProjectConfig,
       isInRebase,
-      runCommand: async (cmd) => {
-        const parts = cmd.split(/\s+/);
-        const head = parts[0];
+      runCommand: async (argv) => {
+        const [head, ...rest] = argv;
         if (!head) return { ok: false, stdout: '', stderr: 'empty command' };
-        const r = await run(head, parts.slice(1), { cwd: wt.path });
+        const r = await run(head, rest, { cwd: wt.path });
         return { ok: r.ok, stdout: r.stdout, stderr: r.stderr };
       },
     });
@@ -161,11 +160,10 @@ async function handlePreBash(input: HookInput): Promise<GateDecision> {
       latestCommitMessage: latestMsg,
       changeset,
       runPrReview,
-      runSonar: async (cmd, root) => {
-        const parts = cmd.split(/\s+/);
-        const head = parts[0];
+      runSonar: async (argv, root) => {
+        const [head, ...rest] = argv;
         if (!head) return { ok: false, criticalIssues: [] };
-        const r = await run(head, parts.slice(1), { cwd: root });
+        const r = await run(head, rest, { cwd: root });
         const critical = r.stdout
           .split('\n')
           .filter((line) => /CRITICAL|critical/i.test(line))

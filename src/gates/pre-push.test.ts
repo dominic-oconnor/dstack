@@ -11,7 +11,7 @@ function baseCtx(overrides?: Partial<PrePushContext>): PrePushContext {
           enabled: true,
           bypassMinDiffLines: 10,
           codeReviewer: { enabled: true },
-          sonarqube: { enabled: false, minDiffLines: 200, command: 'sonar-scanner' },
+          sonarqube: { enabled: false, minDiffLines: 200, command: ['sonar-scanner'] },
           coderabbit: { enabled: false, minDiffLines: 200 },
           gtg: { enabled: true },
         },
