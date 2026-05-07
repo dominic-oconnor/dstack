@@ -26,9 +26,17 @@ async function main(): Promise<number> {
     process.stdout.write(JSON.stringify(result, null, 2) + '\n');
     return 0;
   } catch (err) {
-    process.stderr.write(`init-cli: ${(err as Error).message}\n`);
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`init-cli: ${message}\n`);
     return 1;
   }
 }
 
-main().then((code) => process.exit(code));
+main().then(
+  (code) => process.exit(code),
+  (err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    process.stderr.write(`init-cli: fatal: ${message}\n`);
+    process.exit(1);
+  },
+);
