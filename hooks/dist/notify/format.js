@@ -21,7 +21,9 @@ export function formatMessage(event, ctx) {
         case 'notification':
             return `${prefix} Permission needed: ${event.message}`;
         case 'stop':
-            return `${prefix} Idle. Awaiting input.`;
+            return event.lastText !== null
+                ? `${prefix} Idle. Last: "${event.lastText}"`
+                : `${prefix} Idle. Awaiting input.`;
         case 'prePushFail':
             return `${prefix} Push blocked: ${event.reason}`;
         case 'postPushSuccess':

@@ -62,8 +62,16 @@ describe('formatMessage', () => {
     expect(msg).toBe('[acme/feat/auth/s2af31e] Permission needed: Claude wants to use Bash');
   });
 
-  it('formats stop with idle prompt', () => {
-    const msg = formatMessage({ type: 'stop' }, ctx);
+  it('formats Stop with lastText', () => {
+    const msg = formatMessage(
+      { type: 'stop', lastText: 'finished the migration' },
+      ctx,
+    );
+    expect(msg).toBe('[acme/feat/auth/s2af31e] Idle. Last: "finished the migration"');
+  });
+
+  it('formats Stop with null lastText (fallback)', () => {
+    const msg = formatMessage({ type: 'stop', lastText: null }, ctx);
     expect(msg).toBe('[acme/feat/auth/s2af31e] Idle. Awaiting input.');
   });
 

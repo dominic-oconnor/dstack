@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  handleStop,
   resolveNotificationMessage,
   routeHook,
   runPingSubcommand,
@@ -348,5 +349,93 @@ metarelay:
     expect(after).toContain('# Gate config block');
     expect(after).toContain('# User intentionally left this on auto');
     expect(after).toMatch(/compose:\s*always/);
+  });
+});
+
+describe('handleStop transcript integration', () => {
+  let dir: string;
+
+  beforeEach(() => {
+    vi.mocked(sendSlack).mockClear();
+    vi.mocked(sendSlack).mockResolvedValue({ kind: 'sent' });
+    vi.mocked(getWorktreeRoot).mockClear();
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-stop-')));
+    mkdirSync(join(dir, '.git'));
+    writeFileSync(
+      join(dir, '.dstack.yml'),
+      `version: 1
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: false }
+notifications:
+  slack: { enabled: true, events: [stop] }
+metarelay: { compose: auto }
+`,
+    );
+    vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: dir });
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('calls fireSlackForHook with lastText extracted from transcript', async () => {
+    const transcriptPath = join(dir, 't.jsonl');
+    writeFileSync(
+      transcriptPath,
+      JSON.stringify({
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'finished the migration' }] },
+      }) + '\n',
+    );
+
+    const decision = await routeHook(
+      'on-stop',
+      { hook_event_name: 'Stop', cwd: dir, transcript_path: transcriptPath },
+      {
+        handlePreEdit: vi.fn(),
+        handlePreBash: vi.fn(),
+        handleStop,
+        handleNotification: vi.fn(),
+      },
+    );
+
+    expect(decision.allow).toBe(true);
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Idle. Last: "finished the migration"');
+  });
+
+  it('falls back to "Awaiting input." when transcript_path is missing', async () => {
+    await routeHook(
+      'on-stop',
+      { hook_event_name: 'Stop', cwd: dir },
+      {
+        handlePreEdit: vi.fn(),
+        handlePreBash: vi.fn(),
+        handleStop,
+        handleNotification: vi.fn(),
+      },
+    );
+
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Idle. Awaiting input.');
+  });
+
+  it('falls back when transcript file is missing', async () => {
+    await routeHook(
+      'on-stop',
+      { hook_event_name: 'Stop', cwd: dir, transcript_path: '/nonexistent/path.jsonl' },
+      {
+        handlePreEdit: vi.fn(),
+        handlePreBash: vi.fn(),
+        handleStop,
+        handleNotification: vi.fn(),
+      },
+    );
+
+    const call = vi.mocked(sendSlack).mock.calls[0]?.[0];
+    expect(call?.message).toContain('Idle. Awaiting input.');
   });
 });

@@ -9,6 +9,7 @@ import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
 import { sendSlack } from './adapters/slack.js';
 import { buildSessionContext, formatMessage, type SlackEvent } from './notify/format.js';
+import { readLastAssistantMessage } from './notify/transcript.js';
 import { decideEntryGate, type GateDecision } from './gates/entry.js';
 import { decidePreCommitGate } from './gates/pre-commit.js';
 import { decidePrePushGate } from './gates/pre-push.js';
@@ -31,6 +32,7 @@ interface HookInput {
   };
   cwd?: string;
   session_id?: string;
+  transcript_path?: string;
 }
 
 export interface HookHandlers {
@@ -378,8 +380,12 @@ async function handlePreBash(input: HookInput): Promise<GateDecision> {
   return { allow: true };
 }
 
-async function handleStop(input: HookInput): Promise<GateDecision> {
-  await fireSlackForHook(input, { type: 'stop' }, /* throttle */ false);
+export async function handleStop(input: HookInput): Promise<GateDecision> {
+  let lastText: string | null = null;
+  if (typeof input.transcript_path === 'string' && input.transcript_path.length > 0) {
+    lastText = readLastAssistantMessage(input.transcript_path).lastAssistantText;
+  }
+  await fireSlackForHook(input, { type: 'stop', lastText }, /* throttle */ false);
   return { allow: true };
 }
 

@@ -9,6 +9,7 @@ import { readCurrentSpecPointer } from './adapters/spec-state.js';
 import { loadProjectConfigFromDisk, loadGlobalConfigFromDisk } from './config/load.js';
 import { sendSlack } from './adapters/slack.js';
 import { buildSessionContext, formatMessage } from './notify/format.js';
+import { readLastAssistantMessage } from './notify/transcript.js';
 import { decideEntryGate } from './gates/entry.js';
 import { decidePreCommitGate } from './gates/pre-commit.js';
 import { decidePrePushGate } from './gates/pre-push.js';
@@ -315,8 +316,12 @@ async function handlePreBash(input) {
     }
     return { allow: true };
 }
-async function handleStop(input) {
-    await fireSlackForHook(input, { type: 'stop' }, /* throttle */ false);
+export async function handleStop(input) {
+    let lastText = null;
+    if (typeof input.transcript_path === 'string' && input.transcript_path.length > 0) {
+        lastText = readLastAssistantMessage(input.transcript_path).lastAssistantText;
+    }
+    await fireSlackForHook(input, { type: 'stop', lastText }, /* throttle */ false);
     return { allow: true };
 }
 /**
