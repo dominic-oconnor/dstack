@@ -37,7 +37,7 @@ export function formatPrefix(ctx: SessionContext): string {
 }
 
 export type SlackEvent =
-  | { type: 'notification'; tool: string }
+  | { type: 'notification'; message: string }
   | { type: 'stop' }
   | { type: 'prePushFail'; reason: string }
   | { type: 'postPushSuccess'; prUrl: string | null }
@@ -47,7 +47,7 @@ export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
   const prefix = formatPrefix(ctx);
   switch (event.type) {
     case 'notification':
-      return `${prefix} Permission needed: ${event.tool}`;
+      return `${prefix} Permission needed: ${event.message}`;
     case 'stop':
       return `${prefix} Idle. Awaiting input.`;
     case 'prePushFail':

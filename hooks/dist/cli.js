@@ -157,10 +157,19 @@ async function handleStop(input) {
     await fireSlackForHook(input, { type: 'stop' }, /* throttle */ false);
     return { allow: true };
 }
+/**
+ * Resolve the human-readable message for a Notification hook payload.
+ * Claude Code emits the prompt text in `input.message`. Falls back to
+ * `'permission needed'` when missing or whitespace-only so the Slack ping
+ * is still meaningful.
+ */
+export function resolveNotificationMessage(input) {
+    return ((typeof input.message === 'string' && input.message.trim()) ||
+        'permission needed');
+}
 async function handleNotification(input) {
-    // The hook input may include `tool_name` (the tool Claude is requesting). Default 'unknown'.
-    const tool = input.tool_name ?? 'unknown';
-    await fireSlackForHook(input, { type: 'notification', tool }, /* throttle */ true);
+    const message = resolveNotificationMessage(input);
+    await fireSlackForHook(input, { type: 'notification', message }, /* throttle */ true);
     return { allow: true };
 }
 /**

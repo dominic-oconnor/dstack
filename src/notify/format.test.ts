@@ -54,9 +54,12 @@ describe('formatMessage', () => {
     fullSid: '2af31e0a-...',
   };
 
-  it('formats notification with the tool name', () => {
-    const msg = formatMessage({ type: 'notification', tool: 'Bash' }, ctx);
-    expect(msg).toBe('[acme/feat/auth/s2af31e] Permission needed: Bash');
+  it('formats notification with message field', () => {
+    const msg = formatMessage(
+      { type: 'notification', message: 'Claude wants to use Bash' },
+      ctx,
+    );
+    expect(msg).toBe('[acme/feat/auth/s2af31e] Permission needed: Claude wants to use Bash');
   });
 
   it('formats stop with idle prompt', () => {

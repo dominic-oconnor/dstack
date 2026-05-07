@@ -19,7 +19,7 @@ export function formatMessage(event, ctx) {
     const prefix = formatPrefix(ctx);
     switch (event.type) {
         case 'notification':
-            return `${prefix} Permission needed: ${event.tool}`;
+            return `${prefix} Permission needed: ${event.message}`;
         case 'stop':
             return `${prefix} Idle. Awaiting input.`;
         case 'prePushFail':

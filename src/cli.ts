@@ -20,6 +20,7 @@ import { run } from './utils/run.js';
 interface HookInput {
   hook_event_name?: string;
   tool_name?: string;
+  message?: string;
   tool_input?: {
     file_path?: string;
     notebook_path?: string;
@@ -194,10 +195,22 @@ async function handleStop(input: HookInput): Promise<GateDecision> {
   return { allow: true };
 }
 
+/**
+ * Resolve the human-readable message for a Notification hook payload.
+ * Claude Code emits the prompt text in `input.message`. Falls back to
+ * `'permission needed'` when missing or whitespace-only so the Slack ping
+ * is still meaningful.
+ */
+export function resolveNotificationMessage(input: HookInput): string {
+  return (
+    (typeof input.message === 'string' && input.message.trim()) ||
+    'permission needed'
+  );
+}
+
 async function handleNotification(input: HookInput): Promise<GateDecision> {
-  // The hook input may include `tool_name` (the tool Claude is requesting). Default 'unknown'.
-  const tool = input.tool_name ?? 'unknown';
-  await fireSlackForHook(input, { type: 'notification', tool }, /* throttle */ true);
+  const message = resolveNotificationMessage(input);
+  await fireSlackForHook(input, { type: 'notification', message }, /* throttle */ true);
   return { allow: true };
 }
 
