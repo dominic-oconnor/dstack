@@ -26,8 +26,8 @@ export function formatMessage(event, ctx) {
             return `${prefix} Push blocked: ${event.reason}`;
         case 'postPushSuccess':
             return `${prefix} Pushed. PR: ${event.prUrl ?? 'no PR yet'}`;
-        case 'ping':
-            return `${prefix} ${event.message}`;
+        case 'manual-ping':
+            return `${prefix} Manual ping: ${event.message}`;
     }
 }
 //# sourceMappingURL=format.js.map

@@ -62,7 +62,7 @@ export function inferFromRepo(repo) {
         notifications: {
             slack: {
                 enabled: true,
-                events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'ping'],
+                events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'manual-ping'],
             },
         },
     };

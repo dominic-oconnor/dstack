@@ -27,7 +27,7 @@ describe('ProjectConfigSchema', () => {
       notifications: {
         slack: {
           enabled: true,
-          events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'ping'],
+          events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'manual-ping'],
         },
       },
     };
@@ -88,13 +88,47 @@ gates:
 notifications:
   slack:
     enabled: true
-    events: [notification, stop, prePushFail, postPushSuccess, ping]
+    events: [notification, stop, prePushFail, postPushSuccess, manual-ping]
 `;
     const result = parseProjectConfig(yaml);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.config.git.baseBranch).toBe('main');
     }
+  });
+
+  it('accepts manual-ping in notifications.slack.events', () => {
+    const yaml = `
+version: 1
+respect_metaswarm: false
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: true }
+notifications:
+  slack:
+    enabled: true
+    events: [manual-ping, stop]
+`;
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects legacy "ping" event name', () => {
+    const yaml = `
+version: 1
+respect_metaswarm: false
+git: { baseBranch: main }
+gates:
+  entry: { enabled: true }
+  preCommit: { enabled: true }
+  prePush: { enabled: true }
+notifications:
+  slack: { enabled: true, events: [ping] }
+`;
+    const result = parseProjectConfig(yaml);
+    expect(result.ok).toBe(false);
   });
 
   it('parseProjectConfig returns errors for invalid YAML', () => {

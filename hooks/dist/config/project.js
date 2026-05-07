@@ -5,7 +5,7 @@ const SlackEventSchema = z.enum([
     'stop',
     'prePushFail',
     'postPushSuccess',
-    'ping',
+    'manual-ping',
 ]);
 const ARGV_MESSAGE = 'must be a non-empty array of argv strings, e.g., ["npm","run","lint"]';
 const argvSchema = z

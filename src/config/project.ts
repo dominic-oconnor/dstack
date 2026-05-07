@@ -6,7 +6,7 @@ const SlackEventSchema = z.enum([
   'stop',
   'prePushFail',
   'postPushSuccess',
-  'ping',
+  'manual-ping',
 ]);
 
 const ARGV_MESSAGE =

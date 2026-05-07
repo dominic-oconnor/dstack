@@ -85,8 +85,8 @@ describe('formatMessage', () => {
     expect(msg).toBe('[acme/feat/auth/s2af31e] Pushed. PR: no PR yet');
   });
 
-  it('formats ping with the user message', () => {
-    const msg = formatMessage({ type: 'ping', message: 'stuck on x' }, ctx);
-    expect(msg).toBe('[acme/feat/auth/s2af31e] stuck on x');
+  it('formats manual-ping with message prefix', () => {
+    const msg = formatMessage({ type: 'manual-ping', message: 'stuck on x' }, ctx);
+    expect(msg).toBe('[acme/feat/auth/s2af31e] Manual ping: stuck on x');
   });
 });

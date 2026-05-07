@@ -78,7 +78,7 @@ export function inferFromRepo(repo: string): InferenceResult {
     notifications: {
       slack: {
         enabled: true,
-        events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'ping'],
+        events: ['notification', 'stop', 'prePushFail', 'postPushSuccess', 'manual-ping'],
       },
     },
   };

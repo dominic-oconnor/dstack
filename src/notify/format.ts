@@ -41,7 +41,7 @@ export type SlackEvent =
   | { type: 'stop' }
   | { type: 'prePushFail'; reason: string }
   | { type: 'postPushSuccess'; prUrl: string | null }
-  | { type: 'ping'; message: string };
+  | { type: 'manual-ping'; message: string };
 
 export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
   const prefix = formatPrefix(ctx);
@@ -54,7 +54,7 @@ export function formatMessage(event: SlackEvent, ctx: SessionContext): string {
       return `${prefix} Push blocked: ${event.reason}`;
     case 'postPushSuccess':
       return `${prefix} Pushed. PR: ${event.prUrl ?? 'no PR yet'}`;
-    case 'ping':
-      return `${prefix} ${event.message}`;
+    case 'manual-ping':
+      return `${prefix} Manual ping: ${event.message}`;
   }
 }
