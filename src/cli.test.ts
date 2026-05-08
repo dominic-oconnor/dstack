@@ -182,7 +182,7 @@ gates:
   prePush: { enabled: false }
 notifications:
   slack: { enabled: true, events: [stop] }
-metarelay: { compose: auto }
+
 `,
     );
     vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: dir });
@@ -272,7 +272,7 @@ gates:
   prePush: { enabled: false }
 notifications:
   slack: { enabled: true, events: [postPushSuccess] }
-metarelay: { compose: auto }
+
 `,
     );
     vi.mocked(getWorktreeRoot).mockResolvedValue({ kind: 'inRepo', path: repoDir });
