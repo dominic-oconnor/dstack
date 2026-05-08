@@ -32,18 +32,11 @@ All shell-outs use `execFile` (via `src/utils/run.ts`), never `exec` with string
 
 ## Composition with metarelay
 
-dstack works standalone and gets richer when [metarelay](https://github.com/dsifry/metarelay) is also installed. metarelay is a separate tool that routes GitHub webhook events into Slack pings or `claude -p` invocations.
+dstack works standalone. When [metarelay](https://github.com/dsifry/metarelay) is also installed, dstack ships handler templates that wake Claude on GitHub events.
 
-| Event | Without metarelay | With metarelay |
+| Direction | Layer | Effect |
 |---|---|---|
-| Permission needed | Slack ping | Slack ping (same) |
-| Idle | Slack ping with last assistant message | Slack ping (same) |
-| Pre-push gate fails | Slack ping with reason | Slack ping (same) |
-| Push succeeds (PR) | Slack ping with PR URL | Slack ping (same) |
-| Manual `/dstack:ping` | Slack ping | Slack ping (same) |
-| **PR review submitted** | Silent | Slack ping with reviewer + URL |
-| **PR comment created** | Silent | Slack ping with comment + author |
-| **CI failure** | Silent | Slack ping with workflow URL |
-| **Workflow-run failure** | Silent | Slack ping |
+| Claude → human (attention) | dstack Slack webhook | Slack ping on session events (Notification, Idle, push fail/success, manual ping) |
+| GitHub → Claude (action) | metarelay handler firing `claude -p` | Claude wakes on `pull_request_review`, `pull_request_review_comment`, `check_run` failures, `workflow_run` failures and acts via `claude -p` |
 
-Run `/dstack:metarelay status` to see your config. Run `/dstack:metarelay install` for the install walkthrough.
+Run `/dstack:metarelay add-handlers` to get dstack's handler templates. Run `/dstack:metarelay install` for the metarelay setup walkthrough.
