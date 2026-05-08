@@ -1,31 +1,21 @@
 ---
-description: Manage metarelay integration — status, install, add-handlers, enable/disable.
-argument-hint: "[status|install|add-handlers|enable|disable]"
+description: Manage metarelay integration — install walkthrough or fetch dstack handler templates.
+argument-hint: "[install|add-handlers]"
 ---
 
 # /dstack:metarelay
 
 You are running the dstack metarelay integration command.
 
-Argument: $ARGUMENTS (default: status)
+Argument: $ARGUMENTS (default: install)
 
 ## Steps
 
-1. Determine the subcommand from `$ARGUMENTS`. If empty, default to `status`. Trim whitespace.
+1. Determine the subcommand from `$ARGUMENTS`. If empty, default to `install`. Trim whitespace.
 
 2. Run `git rev-parse --show-toplevel`. If not in a git repo, abort: "/dstack:metarelay must be run inside a git repo."
 
 3. Branch on subcommand:
-
-### status
-
-Run:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" metarelay-status
-```
-
-Print the stdout to the user verbatim.
 
 ### install
 
@@ -62,7 +52,7 @@ Print the install walkthrough to the user. **No subprocess.** Verbatim text:
 >
 > 5. Add dstack handlers: `/dstack:metarelay add-handlers`. Copy-paste the output into your config under the `handlers:` key.
 >
-> 6. Verify: `/dstack:metarelay status`.
+> 6. Verify: `metarelay status` (metarelay's own CLI).
 
 ### add-handlers
 
@@ -72,28 +62,8 @@ Run:
 node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" metarelay-handlers
 ```
 
-Tell the user: "Add this YAML under the `handlers:` key in `~/.metarelay/config.yaml`:" then print the stdout from the subcommand verbatim.
-
-### enable
-
-Run:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" metarelay-toggle enable
-```
-
-Print the stdout (confirmation message) to the user.
-
-### disable
-
-Run:
-
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/hooks/dist/cli.js" metarelay-toggle disable
-```
-
-Print the stdout to the user.
+Tell the user: "Add this YAML under the `handlers:` key in `~/.metarelay/config.yaml`. These handlers wake Claude (`claude -p`) on GitHub events so Claude can act on the event automatically (read review, address comment, investigate CI failure, etc.)." Then print the stdout from the subcommand verbatim.
 
 ### unknown
 
-If the subcommand is anything else, tell the user: "Unknown subcommand: $ARGUMENTS. Valid: status, install, add-handlers, enable, disable."
+If the subcommand is anything else, tell the user: "Unknown subcommand: $ARGUMENTS. Valid: install, add-handlers."
