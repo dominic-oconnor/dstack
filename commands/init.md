@@ -22,7 +22,6 @@ The detection report includes:
 - `coderabbit`: boolean (.coderabbit.yaml/.yml present)
 - `metaswarm`: boolean (metaswarm referenced in .claude/settings.json)
 - `gitignoreCovers`: { dstack: boolean, worktrees: boolean }
-- `metarelay`: `'configured' | 'not-configured' | 'invalid'` (state of `~/.metarelay/config.yaml`)
 
 ## Step 2: Show the user the detection report
 
@@ -32,10 +31,6 @@ Format it as a short bulleted summary, e.g.:
 - CodeRabbit: not detected
 - Metaswarm: not detected → `respect_metaswarm` will be `false`
 - `.gitignore`: does not yet exclude `.dstack/` or `.worktrees/`
-- Metarelay: render based on `detected.metarelay`:
-  - `configured` → "configured (handlers loaded from `~/.metarelay/config.yaml`)"
-  - `not-configured` → "not configured (run `/dstack:metarelay install` for setup instructions)"
-  - `invalid` → "invalid config (run `/dstack:metarelay status` for details)"
 
 ## Step 3: Ask about gaps (only what we couldn't infer)
 

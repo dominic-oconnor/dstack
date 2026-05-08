@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { detectProject, type DetectResult } from '../adapters/project-detect.js';
 import type { ProjectConfig } from '../config/project.js';
@@ -10,16 +9,11 @@ export interface DetectionReport {
   coderabbit: boolean;
   metaswarm: boolean;
   gitignoreCovers: { dstack: boolean; worktrees: boolean };
-  metarelay: 'configured' | 'not-configured';
 }
 
 export interface InferenceResult {
   detected: DetectionReport;
   draftConfig: ProjectConfig;
-}
-
-export interface InferOptions {
-  homeDir?: string;
 }
 
 function detectMetaswarm(repo: string): boolean {
@@ -48,19 +42,13 @@ function detectGitignoreCoverage(repo: string): { dstack: boolean; worktrees: bo
   };
 }
 
-export function inferFromRepo(repo: string, options: InferOptions = {}): InferenceResult {
-  const home = options.homeDir ?? homedir();
+export function inferFromRepo(repo: string): InferenceResult {
   const stack = detectProject(repo);
   const sonarqube = existsSync(join(repo, 'sonar-project.properties'));
   const coderabbit =
     existsSync(join(repo, '.coderabbit.yaml')) || existsSync(join(repo, '.coderabbit.yml'));
   const metaswarm = detectMetaswarm(repo);
   const gitignoreCovers = detectGitignoreCoverage(repo);
-  const metarelayState: 'configured' | 'not-configured' = existsSync(
-    join(home, '.metarelay', 'config.yaml'),
-  )
-    ? 'configured'
-    : 'not-configured';
 
   const draftConfig: ProjectConfig = {
     version: 1,
@@ -102,7 +90,6 @@ export function inferFromRepo(repo: string, options: InferOptions = {}): Inferen
       coderabbit,
       metaswarm,
       gitignoreCovers,
-      metarelay: metarelayState,
     },
     draftConfig,
   };

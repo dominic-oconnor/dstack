@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { detectProject } from '../adapters/project-detect.js';
 function detectMetaswarm(repo) {
@@ -29,16 +28,12 @@ function detectGitignoreCoverage(repo) {
         worktrees: lines.some((l) => l === '.worktrees/' || l === '.worktrees'),
     };
 }
-export function inferFromRepo(repo, options = {}) {
-    const home = options.homeDir ?? homedir();
+export function inferFromRepo(repo) {
     const stack = detectProject(repo);
     const sonarqube = existsSync(join(repo, 'sonar-project.properties'));
     const coderabbit = existsSync(join(repo, '.coderabbit.yaml')) || existsSync(join(repo, '.coderabbit.yml'));
     const metaswarm = detectMetaswarm(repo);
     const gitignoreCovers = detectGitignoreCoverage(repo);
-    const metarelayState = existsSync(join(home, '.metarelay', 'config.yaml'))
-        ? 'configured'
-        : 'not-configured';
     const draftConfig = {
         version: 1,
         respect_metaswarm: metaswarm,
@@ -78,7 +73,6 @@ export function inferFromRepo(repo, options = {}) {
             coderabbit,
             metaswarm,
             gitignoreCovers,
-            metarelay: metarelayState,
         },
         draftConfig,
     };

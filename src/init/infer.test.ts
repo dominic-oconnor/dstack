@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync, mkdirSync, realpathSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { inferFromRepo } from './infer.js';
@@ -69,31 +69,3 @@ describe('inferFromRepo', () => {
   });
 });
 
-describe('inferFromRepo metarelay detection', () => {
-  let repoDir: string;
-  let homeDir: string;
-
-  beforeEach(() => {
-    repoDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-infer-mr-')));
-    mkdirSync(join(repoDir, '.git'));
-    homeDir = realpathSync(mkdtempSync(join(tmpdir(), 'dstack-home-mr-')));
-  });
-
-  afterEach(() => {
-    rmSync(repoDir, { recursive: true, force: true });
-    rmSync(homeDir, { recursive: true, force: true });
-  });
-
-  it('reports metarelay: not-configured when ~/.metarelay missing', () => {
-    const result = inferFromRepo(repoDir, { homeDir });
-    expect(result.detected.metarelay).toBe('not-configured');
-  });
-
-  it('reports metarelay: configured when valid config exists', () => {
-    mkdirSync(join(homeDir, '.metarelay'));
-    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), 'handlers: []\n');
-    const result = inferFromRepo(repoDir, { homeDir });
-    expect(result.detected.metarelay).toBe('configured');
-  });
-
-});
