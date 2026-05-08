@@ -39,11 +39,6 @@ Items considered and consciously deferred. Each entry: what, why deferred, where
 
 ## Infrastructure (no plan owner yet)
 
-### Wire `npm run test:coverage` into CI
-- **What:** Plan 4a configured per-path 85% thresholds locally. No CI workflow runs them.
-- **Why deferred:** No GitHub Actions exists yet for the dstack repo.
-- **Pick up:** When the dstack repo gets a CI workflow. The threshold definition in `vitest.config.ts` is portable — CI just needs to run `npm run test:coverage`.
-
 ### `init-cli.ts` not measured by coverage
 - **What:** `src/init-cli.ts` is excluded from coverage (`vitest.config.ts:exclude`). The CLI is exercised via spawned-process tests in `src/init-cli.test.ts`, but v8 instrumentation can't measure subprocess execution.
 - **Why deferred:** No clean way to instrument a spawned Node process from within the parent vitest run. The test file does cover the CLI's behavioral surface (4 tests).
