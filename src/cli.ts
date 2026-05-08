@@ -17,7 +17,6 @@ import { computeChangeset } from './adapters/changeset.js';
 import { findPRForBranch } from './adapters/pr.js';
 import { runGtg } from './adapters/gtg.js';
 import { runPrReview } from './adapters/pr-review.js';
-import { detectMetarelay, decideMetarelayCompose } from './adapters/metarelay.js';
 import { run } from './utils/run.js';
 
 interface HookInput {
@@ -172,17 +171,11 @@ export async function runShipNotifySubcommand(inputs: ShipNotifyInputs): Promise
   const ctx = buildSessionContext({ repoRoot: wt.path, branch, env: process.env });
 
   // Decide nudge.
-  const projectCfgRes = loadProjectConfigFromDisk(wt.path);
-  const compose =
-    projectCfgRes.kind === 'ok' ? projectCfgRes.config.metarelay.compose : 'auto';
-  const detection = detectMetarelay(inputs.homeDir);
-  const decision = decideMetarelayCompose(detection, compose);
+  const metarelayConfigured = existsSync(
+    join(inputs.homeDir, '.metarelay', 'config.yaml'),
+  );
   let nudge: string | null = null;
-  if (
-    !decision.compose &&
-    decision.reason === 'not-configured' &&
-    !readNudgeShown(inputs.homeDir, ctx.fullSid)
-  ) {
+  if (!metarelayConfigured && !readNudgeShown(inputs.homeDir, ctx.fullSid)) {
     nudge = METARELAY_NUDGE;
     markNudgeShown(inputs.homeDir, ctx.fullSid);
   }

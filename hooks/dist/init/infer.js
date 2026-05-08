@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { detectMetarelay } from '../adapters/metarelay.js';
 import { detectProject } from '../adapters/project-detect.js';
 function detectMetaswarm(repo) {
     const settingsPath = join(repo, '.claude', 'settings.json');
@@ -37,12 +36,9 @@ export function inferFromRepo(repo, options = {}) {
     const coderabbit = existsSync(join(repo, '.coderabbit.yaml')) || existsSync(join(repo, '.coderabbit.yml'));
     const metaswarm = detectMetaswarm(repo);
     const gitignoreCovers = detectGitignoreCoverage(repo);
-    const detection = detectMetarelay(home);
-    const metarelayState = detection.kind === 'configured'
+    const metarelayState = existsSync(join(home, '.metarelay', 'config.yaml'))
         ? 'configured'
-        : detection.kind === 'invalid'
-            ? 'invalid'
-            : 'not-configured';
+        : 'not-configured';
     const draftConfig = {
         version: 1,
         respect_metaswarm: metaswarm,

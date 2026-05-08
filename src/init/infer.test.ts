@@ -96,10 +96,4 @@ describe('inferFromRepo metarelay detection', () => {
     expect(result.detected.metarelay).toBe('configured');
   });
 
-  it('reports metarelay: invalid when YAML malformed', () => {
-    mkdirSync(join(homeDir, '.metarelay'));
-    writeFileSync(join(homeDir, '.metarelay', 'config.yaml'), ': : :');
-    const result = inferFromRepo(repoDir, { homeDir });
-    expect(result.detected.metarelay).toBe('invalid');
-  });
 });

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { detectMetarelay } from '../adapters/metarelay.js';
 import { detectProject, type DetectResult } from '../adapters/project-detect.js';
 import type { ProjectConfig } from '../config/project.js';
 
@@ -11,7 +10,7 @@ export interface DetectionReport {
   coderabbit: boolean;
   metaswarm: boolean;
   gitignoreCovers: { dstack: boolean; worktrees: boolean };
-  metarelay: 'configured' | 'not-configured' | 'invalid';
+  metarelay: 'configured' | 'not-configured';
 }
 
 export interface InferenceResult {
@@ -57,13 +56,11 @@ export function inferFromRepo(repo: string, options: InferOptions = {}): Inferen
     existsSync(join(repo, '.coderabbit.yaml')) || existsSync(join(repo, '.coderabbit.yml'));
   const metaswarm = detectMetaswarm(repo);
   const gitignoreCovers = detectGitignoreCoverage(repo);
-  const detection = detectMetarelay(home);
-  const metarelayState: 'configured' | 'not-configured' | 'invalid' =
-    detection.kind === 'configured'
-      ? 'configured'
-      : detection.kind === 'invalid'
-        ? 'invalid'
-        : 'not-configured';
+  const metarelayState: 'configured' | 'not-configured' = existsSync(
+    join(home, '.metarelay', 'config.yaml'),
+  )
+    ? 'configured'
+    : 'not-configured';
 
   const draftConfig: ProjectConfig = {
     version: 1,
