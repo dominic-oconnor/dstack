@@ -1,6 +1,6 @@
 {
   "name": "@dominicoconnor/dstack",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "description": "Claude Code plugin: standardize idea→ship workflow with gates and attention routing",
   "type": "module",
   "private": true,
