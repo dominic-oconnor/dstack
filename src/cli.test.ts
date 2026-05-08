@@ -251,9 +251,10 @@ describe('metarelay-handlers subcommand', () => {
     const exit = await runMetarelayHandlers();
     expect(exit).toBe(0);
     const out = stdoutSpy.mock.calls.map((c) => String(c[0])).join('');
-    expect(out).toContain('dstack-pr-review-ping');
-    expect(out).toContain('event:');
-    expect(out).toContain('action: slack');
+    expect(out).toContain('dstack-pr-review-respond');
+    expect(out).toContain('event_type:');
+    expect(out).toContain('command:');
+    expect(out).toContain('claude -p');
     stdoutSpy.mockRestore();
   });
 });

@@ -1,19 +1,40 @@
 # dstack handlers for metarelay
-# Drop this under the `handlers:` key in ~/.metarelay/config.yaml.
-# Customize event filters and Slack channels to match your setup.
+# Drop these under the `handlers:` key in ~/.metarelay/config.yaml.
+# Each handler wakes Claude (`claude -p`) on a GitHub event so Claude
+# can act on the event automatically (read review, address comment,
+# investigate CI failure, etc.).
 
-- name: dstack-pr-review-ping
-  event: pull_request.review.submitted
-  action: slack
-  message: "[{{repo.name}}/{{pr.head_ref}}] PR review by {{review.user.login}}: {{pr.html_url}}"
+- name: "dstack-pr-review-respond"
+  event_type: "pull_request_review"
+  action: "submitted"
+  command: >-
+    claude -p 'A PR review was submitted on {{repo}} PR #{{payload.pull_request.number}}
+    by {{payload.review.user.login}}. State: {{payload.review.state}}.
+    Read it at {{payload.review.html_url}} and address the feedback.'
 
-- name: dstack-pr-comment-ping
-  event: issue_comment.created
-  action: slack
-  message: "[{{repo.name}}/{{issue.number}}] {{comment.user.login}} commented: {{comment.body | truncate(80) }}"
+- name: "dstack-pr-review-comment-respond"
+  event_type: "pull_request_review_comment"
+  action: "created"
+  command: >-
+    claude -p 'A new inline review comment was posted on {{repo}}
+    PR #{{payload.pull_request.number}} by {{payload.comment.user.login}}.
+    Read it at {{payload.comment.html_url}} and address it.'
 
-- name: dstack-ci-failure-ping
-  event: workflow_run.completed
-  filter: "{{workflow_run.conclusion}} == 'failure'"
-  action: slack
-  message: "[{{repo.name}}] CI failed on {{workflow_run.head_branch}}: {{workflow_run.html_url}}"
+- name: "dstack-ci-failure-fix"
+  event_type: "check_run"
+  action: "completed"
+  command: >-
+    claude -p 'CI check "{{summary}}" failed on branch {{ref}} in {{repo}}.
+    Conclusion: {{payload.conclusion}}. Investigate the failure and push a fix.'
+  filters:
+    - "payload.conclusion == 'failure'"
+
+- name: "dstack-workflow-failure-fix"
+  event_type: "workflow_run"
+  action: "completed"
+  command: >-
+    claude -p 'A GitHub Actions workflow run failed on {{repo}}.
+    Workflow: {{payload.workflow_run.name}}. Branch: {{payload.workflow_run.head_branch}}.
+    URL: {{payload.workflow_run.html_url}}. Investigate and push a fix.'
+  filters:
+    - "payload.workflow_run.conclusion == 'failure'"
