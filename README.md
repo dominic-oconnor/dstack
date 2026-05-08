@@ -137,4 +137,4 @@ dstack is built for one user (me, Dominic) standardizing his own workflow across
 
 ## License
 
-MIT (LICENSE file forthcoming).
+[MIT](LICENSE).
