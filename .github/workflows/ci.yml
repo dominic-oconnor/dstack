@@ -10,20 +10,23 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - name: Verify hooks/dist is in sync with src/
-        run: |
-          npm run build
-          if ! git diff --quiet hooks/dist; then
-            echo "ERROR: hooks/dist/ is out of sync with src/. Run 'npm run build' and commit."
-            git diff hooks/dist
-            exit 1
-          fi
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Test
+        run: npm test
+      - name: Coverage
+        run: npm run test:coverage
+      - name: Verify hooks/dist is in sync
+        run: git diff --exit-code hooks/dist/
