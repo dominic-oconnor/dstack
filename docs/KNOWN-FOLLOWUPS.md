@@ -2,19 +2,25 @@
 
 Items considered and consciously deferred. Each entry: what, why deferred, where to pick up.
 
-## Deferred to Plan 4c (bidirectional Slack reply)
+## Deferred indefinitely (structural blocker or revisit on real failure)
 
-### Bidirectional Slack reply via `RemoteTrigger`
-- **What:** When a user replies to a dstack Slack thread, metarelay receives the Slack event webhook and triggers a `claude -p` for the originating session. Requires session-ID round-tripping in the Slack message format.
-- **Why deferred:** Substantial new design (session-ID round-tripping, RemoteTrigger handler config, Slack-event flow). Plan 4b focused on outbound-only metarelay integration.
-- **Pick up:** Plan 4c spec.
+### Bidirectional Slack reply via metarelay or RemoteTrigger
+- **What:** When a user replies to a dstack Slack thread, the reply should land back in the originating Claude Code session (or trigger a new task on the user's behalf).
+- **Why deferred indefinitely:** metarelay's published schema (per its README) supports GitHub webhook events only — no Slack inbound. Realizing this feature requires one of:
+  1. An upstream metarelay change to accept Slack Events API webhooks.
+  2. A new dstack-side Slack listener (substantial new daemon component, public URL or tunnel required).
+  3. A different architecture (e.g., RemoteTrigger / claude.ai routines, which is a separate product surface).
+- **Pick up:** When one of those three paths becomes the right next step. Each is a separate plan.
 
 ### Daemon liveness probing for metarelay
-- **What:** v1 metarelay detection is filesystem-only — `/dstack:metarelay status` is honest about not verifying daemon liveness.
-- **Why deferred:** metarelay's status contract (CLI command? PID file? HTTP endpoint?) isn't yet known.
-- **Pick up:** Plan 4c+ when metarelay's contract is documented.
+- **What:** dstack does not probe whether metarelay's daemon is actually running. Plan 4c removed dstack's metarelay parser entirely; the only metarelay check that remains is `existsSync(~/.metarelay/config.yaml)` in the ship-notify nudge.
+- **Why deferred indefinitely:** metarelay has its own `metarelay status` CLI. dstack adding subprocess shell-out for liveness is friction without a real user need.
+- **Pick up:** If users hit confusion about "metarelay configured but not running."
 
-## Deferred indefinitely (revisit on real failure)
+### `metarelay.compose: always|never` schema field
+- **What:** Plan 4b introduced a `metarelay: { compose: auto|always|never }` field in `.dstack.yml`. Plan 4c removed it after recognizing its only consumer (`ship-notify` nudge gating) didn't earn the schema surface area.
+- **Why deferred:** Not deferred — deleted. If we later want a per-project metarelay opt-out, we'll re-add it with a clear consumer in mind.
+- **Pick up:** Only if a real per-project use case appears.
 
 ### `pr-review` regex broadening
 - **What:** `/^##\s+Critical Issues\s+\((\d+)\s+found\)/m` in `src/adapters/pr-review.ts:12` is strict — it expects exactly the literal "## Critical Issues (N found)" header.
@@ -26,10 +32,10 @@ Items considered and consciously deferred. Each entry: what, why deferred, where
 - **Why deferred:** Adding more uncovered branches in `pre-push.ts` could push the aggregate below 85% and trip CI in surprising ways. Not currently broken.
 - **Pick up:** If the threshold trips in a future PR, add targeted tests for the `pre-push.ts` branches under `src/gates/pre-push.ts:80-107`.
 
-### `src/cli.ts` size approaching 600 lines
-- **What:** `src/cli.ts` now contains the dispatcher plus 5 subcommand bodies (ping, metarelay-status, metarelay-handlers, metarelay-toggle, ship-notify). Plan 4a's T4 review flagged the dual-import seam concern; Plan 4b's T3 review flagged the file size.
-- **Why deferred:** The natural extraction is `src/subcommands/*.ts` (one file per subcommand) leaving `cli.ts` as a pure dispatcher. Doing the refactor mid-Plan-4b would have churned through every other task.
-- **Pick up:** Before the next subcommand lands (likely Plan 4c's bidirectional Slack reply trigger).
+### `src/cli.ts` file size
+- **What:** `src/cli.ts` was approaching 600 lines after Plan 4b. Plan 4c trimmed it back substantially (deleted ~300 lines from `runMetarelayStatus` + `runMetarelayToggle` + their interfaces + the adapter's nudge consumption). It now sits comfortably under that threshold.
+- **Why deferred:** The natural extraction is `src/subcommands/*.ts` if growth resumes. Currently no pressure.
+- **Pick up:** When the next substantial subcommand pushes `cli.ts` past ~600 lines again.
 
 ## Infrastructure (no plan owner yet)
 
