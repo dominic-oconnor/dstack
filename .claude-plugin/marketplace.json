@@ -1,13 +1,16 @@
 {
-  "name": "dominicoconnor",
+  "name": "dstack",
+  "version": "0.7.0",
+  "description": "Standardize idea→ship workflow with gates and Slack attention routing",
   "owner": {
     "name": "Dominic O'Connor"
   },
   "plugins": [
     {
       "name": "dstack",
-      "source": "./",
-      "description": "Standardize idea→ship workflow with gates and attention routing"
+      "version": "0.7.0",
+      "description": "Standardize idea→ship workflow with gates and attention routing",
+      "source": "./"
     }
   ]
 }
